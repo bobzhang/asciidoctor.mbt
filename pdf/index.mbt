@@ -522,10 +522,10 @@ fn Converter::convert_index_term(self : Converter, term : IndexTerm) -> Unit {
     if !screen {
       return base
     }
-    apply_text_category(
+    apply_cached_category(
       { ..base, link: Some(Named(pdf_anchor_name(anchor))), },
       "link",
-      decoration=true,
+      theme_cache().link,
     )
   }
   let fragments = parse_formatted(term.markup, base)

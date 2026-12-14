@@ -145,6 +145,100 @@ fn body_cell_fragments(text : String, base : Style) -> Array[Fragment] {
 }
 
 ///|
+/// Pre-computed table theme styles and paddings (resolved once per table
+/// instead of once per cell).
+priv struct TableTheme {
+  table_style : Style
+  table_lh : Double
+  cell_lh : Double
+  head_style : Style
+  head_lh : Double
+  head_pad : (Double, Double, Double, Double)
+  body_pad : (Double, Double, Double, Double)
+  header_cell_style : Style
+  header_cell_lh : Double
+  code_style : Style
+  code_lh : Double
+  mono_style : Style
+  foot_color : Color?
+  foot_size : Double?
+  foot_family : String?
+  foot_style : (Bool, Bool)?
+  header_cell_bg : Color?
+}
+
+///|
+fn table_theme(colors : TableColors) -> TableTheme {
+  let (table_style, table_lh) = category_font("table")
+  let cell_lh = t_num("table_cell_line_height").unwrap_or(table_lh)
+  let (hs, hlh) = theme_font(table_style, table_lh, "table_head")
+  let head_style = {
+    ..hs,
+    text_transform: t_str("table_head_text_transform").bind(t => {
+      if t == "none" {
+        None
+      } else {
+        Some(t)
+      }
+    }),
+  }
+  let head_lh = t_num("table_head_line_height")
+    .or_some(t_num("table_cell_line_height"))
+    .unwrap_or(hlh)
+  let (hcs, hclh) = theme_font(hs, hlh, "table_header_cell")
+  let (code_s, code_lh) = theme_font(table_style, table_lh, "code")
+  let code_style = {
+    ..code_s,
+    size: code_s.size * (table_style.size / base_font_size()),
+    doc_bold: false,
+    doc_italic: false,
+  }
+  let (mono_s, _) = theme_font(table_style, table_lh, "codespan")
+  {
+    table_style,
+    table_lh,
+    cell_lh,
+    head_style,
+    head_lh,
+    head_pad: table_cell_padding_of(true),
+    body_pad: table_cell_padding_of(false),
+    header_cell_style: hcs,
+    header_cell_lh: hclh,
+    code_style,
+    code_lh,
+    mono_style: { ..mono_s, doc_bold: false, doc_italic: false, },
+    foot_color: t_color("table_foot_font_color"),
+    foot_size: t_num("table_foot_font_size"),
+    foot_family: t_str("table_foot_font_family"),
+    foot_style: t_str("table_foot_font_style").map(font_style_of),
+    header_cell_bg: table_color(
+      "table_header_cell_background_color",
+      colors.head,
+    ),
+  }
+}
+
+///|
+/// Cached fragments and single-line typeset output from `autowidth_columns`,
+/// reused by `layout_table` so `[%autowidth]` tables do not evaluate
+/// `cell.text()` + `parse_formatted` + `typeset_lines` twice per cell.
+priv struct AutoCellCache {
+  base : Style
+  fragments : Array[Fragment]
+  line_height : Double
+  lines : Array[Line]
+  widest : Double
+}
+
+///|
+fn fragments_have_trailing_space(fragments : Array[Fragment]) -> Bool {
+  match fragments.last() {
+    Some(f) => f.text.has_suffix(" ")
+    None => false
+  }
+}
+
+///|
 /// A text cell: its lines, line metrics and natural height after the
 /// cell's style (`convert_table`'s `case cell.style`).
 fn Converter::text_cell_content(
@@ -152,17 +246,32 @@ fn Converter::text_cell_content(
   cell : @core.Node,
   head : Bool,
   width : Double,
+  tt : TableTheme,
   foot~ : Bool = false,
+  cached? : AutoCellCache,
 ) -> (CellContent, Double) {
   let flow = self.flow
-  let (base, fragments, line_height) = cell_fragments(cell, head, foot~)
+  let (base, fragments, line_height, cached_lines) = match cached {
+    Some(c) if !foot =>
+      (c.base, c.fragments, c.line_height, Some((c.lines, c.widest)))
+    _ => {
+      let (b, f, lh) = cell_fragments(cell, head, tt, foot~)
+      (b, f, lh, None)
+    }
+  }
   let face = flow.font(base)
   let metrics = line_metrics(line_height, face, base.size)
   // prawn-table lays text out one point wider than the content box
   // (`FPTolerance`)
-  let (_, pad_right, _, pad_left) = table_cell_padding_of(head)
+  let (_, pad_right, _, pad_left) = if head { tt.head_pad } else { tt.body_pad }
   let inner = width - pad_left - pad_right + 1.0
-  let lines = typeset_lines(fragments, flow.text(), inner, cell_align(cell))
+  let align = cell_align(cell)
+  let lines = match cached_lines {
+    Some((pre_lines, widest)) if align == Left &&
+      widest <= inner &&
+      !fragments_have_trailing_space(fragments) => pre_lines
+    _ => typeset_lines(fragments, flow.text(), inner, align)
+  }
   // Cell::Text#natural_content_height: the box's height and its line gap,
   // the last line's height less its ascender and descender (Box#line_gap:
   // a line all in the code font has that font's gap)
@@ -181,9 +290,9 @@ fn Converter::text_cell_content(
 fn cell_fragments(
   cell : @core.Node,
   head : Bool,
+  tt : TableTheme,
   foot~ : Bool = false,
 ) -> (Style, Array[Fragment], Double) {
-  let (table_style, table_lh) = category_font("table")
   let text_of = (style : Style) => {
     let text = cell.text().unwrap_or("").trim().to_owned()
     match style.text_transform {
@@ -193,62 +302,43 @@ fn cell_fragments(
   }
   if head {
     // `theme_font :table_head`; the text transform is the head's own
-    let (base, lh) = theme_font(table_style, table_lh, "table_head")
-    let base = {
-      ..base,
-      text_transform: t_str("table_head_text_transform").bind(t => {
-        if t == "none" {
-          None
-        } else {
-          Some(t)
-        }
-      }),
-    }
-    let text = text_of(base)
-    let line_height = t_num("table_head_line_height")
-      .or_some(t_num("table_cell_line_height"))
-      .unwrap_or(lh)
-    let base = { ..base, text_transform: None, }
+    let text = text_of(tt.head_style)
+    let base = { ..tt.head_style, text_transform: None, }
     (
       base,
       parse_formatted(text, base, cjk_breaks=session().cjk_line_breaks),
-      line_height,
+      tt.head_lh,
     )
   } else {
-    let cell_lh = t_num("table_cell_line_height").unwrap_or(table_lh)
     match cell.style {
       Some("literal") => {
         // the raw text, without inline formatting, in the code font, sized
         // relative to the table's font
-        let (code, code_lh) = theme_font(table_style, table_lh, "code")
-        let base = {
-          ..code,
-          size: code.size * (table_style.size / base_font_size()),
-          doc_bold: false,
-          doc_italic: false,
-        }
         let text = guard_indentation(cell.cell_data().text)
-        (base, [{ text, style: base, anchor: None, }], code_lh)
+        (
+          tt.code_style,
+          [{ text, style: tt.code_style, anchor: None, }],
+          tt.code_lh,
+        )
       }
       style => {
         let (base, line_height) = match style {
           Some("strong") =>
-            ({ ..table_style, doc_bold: true, doc_italic: false, }, cell_lh)
+            (
+              { ..tt.table_style, doc_bold: true, doc_italic: false, },
+              tt.cell_lh,
+            )
           Some("emphasis") =>
-            ({ ..table_style, doc_bold: false, doc_italic: true, }, cell_lh)
+            (
+              { ..tt.table_style, doc_bold: false, doc_italic: true, },
+              tt.cell_lh,
+            )
           // `theme_font_cascade [:table_head, :table_header_cell]`
-          Some("header") => {
-            let (s, lh) = theme_font(table_style, table_lh, "table_head")
-            let (s, lh) = theme_font(s, lh, "table_header_cell")
-            (s, lh)
-          }
+          Some("header") => (tt.header_cell_style, tt.header_cell_lh)
           // the codespan font and colour (`theme_font :codespan` sets the
           // colour the cell takes)
-          Some("monospaced") => {
-            let (s, _) = theme_font(table_style, table_lh, "codespan")
-            ({ ..s, doc_bold: false, doc_italic: false, }, table_lh)
-          }
-          _ => (table_style, cell_lh)
+          Some("monospaced") => (tt.mono_style, tt.table_lh)
+          _ => (tt.table_style, tt.cell_lh)
         }
         let text = cell.text().unwrap_or("")
         let text = match base.text_transform {
@@ -258,23 +348,21 @@ fn cell_fragments(
         let mut base = { ..base, text_transform: None, }
         // the foot row's font (`table_foot_font_*`)
         if foot {
-          match t_color("table_foot_font_color") {
+          match tt.foot_color {
             Some(color) => base = { ..base, color, }
             None => ()
           }
-          match t_num("table_foot_font_size") {
+          match tt.foot_size {
             Some(size) => base = { ..base, size, }
             None => ()
           }
-          match t_str("table_foot_font_family") {
+          match tt.foot_family {
             Some(family) => base = { ..base, family, }
             None => ()
           }
-          match t_str("table_foot_font_style") {
-            Some(fs) => {
-              let (doc_bold, doc_italic) = font_style_of(fs)
+          match tt.foot_style {
+            Some((doc_bold, doc_italic)) =>
               base = { ..base, doc_bold, doc_italic, }
-            }
             None => ()
           }
         }
@@ -341,7 +429,8 @@ fn Converter::autowidth_columns(
   node : @core.Node,
   bounds_width : Double,
   table_width : Double?,
-) -> Array[Double] {
+  tt : TableTheme,
+) -> (Array[Double], Map[(Int32, Int32), AutoCellCache]) {
   let flow = self.flow
   let rows = node.rows()
   let all_rows : Array[(Array[@core.Node], Bool)] = []
@@ -354,11 +443,10 @@ fn Converter::autowidth_columns(
   for row in rows.foot {
     all_rows.push((row, false))
   }
-  let side_padding = (head : Bool) => {
-    let (_, right, _, left) = table_cell_padding_of(head)
-    left + right
-  }
+  let head_side_pad = tt.head_pad.1 + tt.head_pad.3
+  let body_side_pad = tt.body_pad.1 + tt.body_pad.3
   let occupied : Map[(Int32, Int32), Bool] = Map([])
+  let cache : Map[(Int32, Int32), AutoCellCache] = Map([])
   let cells : Array[@table.WidthCell] = []
   let mut num_cols = node.columns().length()
   for r, entry in all_rows {
@@ -374,18 +462,19 @@ fn Converter::autowidth_columns(
       } else {
         @cmp.maximum(cell.rowspan().unwrap_or(1), 1)
       }
-      let pad = side_padding(head)
+      let pad = if head { head_side_pad } else { body_side_pad }
       let (natural, min_content) = if !head &&
         cell.style == Some("asciidoc") &&
         cell.inner_document() is Some(_) {
         (bounds_width - pad, 0.0)
       } else {
-        let (base, fragments, _) = cell_fragments(cell, head)
+        let (base, fragments, line_height) = cell_fragments(cell, head, tt)
         let lines = typeset_lines(fragments, flow.text(), 1.0e9, Left)
         let mut widest = 0.0
         for line in lines {
           widest = @cmp.maximum(widest, line.fit_width)
         }
+        cache[(r, column)] = { base, fragments, line_height, lines, widest, }
         let natural = @cmp.minimum(widest, bounds_width)
         (natural, @cmp.minimum(natural, flow.width_of("M", base)))
       }
@@ -417,7 +506,7 @@ fn Converter::autowidth_columns(
       num_cols = @cmp.maximum(num_cols, column)
     }
   }
-  @table.column_widths(cells, num_cols, bounds_width, table_width?)
+  (@table.column_widths(cells, num_cols, bounds_width, table_width?), cache)
 }
 
 ///|
@@ -433,7 +522,7 @@ fn Converter::asciidoc_cell_height(
   right : Double,
   padding_y : Double,
 ) -> Double {
-  let scratch = self.dry_run(left, right, fn(scratch) {
+  let scratch = self.dry_run(left, right, stop=PastFirstPage, fn(scratch) {
     scratch.flow.move_down(padding_y)
     scratch.with_text_align(align, () => scratch.traverse(inner))
   })
@@ -581,12 +670,16 @@ priv struct TableLayout {
 ///|
 /// Place the cells on the grid (prawn-table's `make_cells`: a cell takes
 /// the first column its row has free after the spans from above) and size
-/// them.
+/// them. Cell `x` is stored relative to the table's left edge so the layout
+/// can be computed once before `arrange_block` and still shift cleanly on
+/// recto/verso pages (`media=prepress`).
 fn Converter::layout_table(
   self : Converter,
   node : @core.Node,
   columns : Array[Double],
-  left : Double,
+  colors : TableColors,
+  tt : TableTheme,
+  auto_cache : Map[(Int32, Int32), AutoCellCache]?,
 ) -> TableLayout {
   let rows = node.rows()
   let all_rows : Array[(Array[@core.Node], Bool, Bool)] = []
@@ -600,9 +693,13 @@ fn Converter::layout_table(
     all_rows.push((row, false, true))
   }
   let num_cols = columns.length()
-  let colors = table_colors()
+  let col_x : Array[Double] = Array::make(num_cols + 1, 0.0)
+  for i in 0..<num_cols {
+    col_x[i + 1] = col_x[i] + columns[i]
+  }
   let occupied : Map[(Int32, Int32), Bool] = Map([])
   let cells : Array[TableCell] = []
+  let base_left = self.flow.left
   for r, entry in all_rows {
     let (row, head, foot) = entry
     let mut column = 0
@@ -622,17 +719,15 @@ fn Converter::layout_table(
           occupied[(r + i, column + j)] = true
         }
       }
-      let mut x = left
-      for i in 0..<@cmp.minimum(column, num_cols) {
-        x += columns[i]
+      let start_col = @cmp.minimum(column, num_cols)
+      let end_col = @cmp.minimum(column + colspan, num_cols)
+      let x = col_x[start_col]
+      let width = col_x[end_col] - x
+      let (pad_top, pad_right, pad_bottom, pad_left) = if head {
+        tt.head_pad
+      } else {
+        tt.body_pad
       }
-      let mut width = 0.0
-      for i in column..<@cmp.minimum(column + colspan, num_cols) {
-        width += columns[i]
-      }
-      let (pad_top, pad_right, pad_bottom, pad_left) = table_cell_padding_of(
-        head,
-      )
       let (content, padding, natural) = if !head &&
         cell.style == Some("asciidoc") &&
         cell.inner_document() is Some(inner) {
@@ -650,8 +745,8 @@ fn Converter::layout_table(
         let natural = self.asciidoc_cell_height(
           inner,
           align,
-          x + pad_left,
-          x + width - pad_right,
+          base_left + x + pad_left,
+          base_left + x + width - pad_right,
           pad_top + pad_bottom,
         )
         (
@@ -660,11 +755,17 @@ fn Converter::layout_table(
           natural,
         )
       } else {
+        let cached = match auto_cache {
+          Some(c) => c.get((r, column))
+          None => None
+        }
         let (content, natural) = self.text_cell_content(
           cell,
           head,
           width,
+          tt,
           foot~,
+          cached?,
         )
         let (top, bottom) = match content {
           TextContent(_, metrics, _) =>
@@ -694,7 +795,7 @@ fn Converter::layout_table(
         } else if head {
           colors.head
         } else if cell.style == Some("header") {
-          table_color("table_header_cell_background_color", colors.head)
+          tt.header_cell_bg
         } else {
           None
         },
@@ -763,6 +864,7 @@ fn Converter::draw_cell_borders(
   self : Converter,
   layout : TableLayout,
   cell : TableCell,
+  table_left : Double,
   top : Double,
   height : Double,
 ) -> Unit {
@@ -794,22 +896,23 @@ fn Converter::draw_cell_borders(
   } else {
     (rules.grid_cols, rules.grid_col_color)
   }
-  let right = cell.x + cell.width
+  let left = table_left + cell.x
+  let right = left + cell.width
   let bottom = top + height
   match top_color {
     Some(color) if top_width > 0.0 =>
-      flow.push(hrule(cell.x, right, top, top_width, color))
+      flow.push(hrule(left, right, top, top_width, color))
     _ => ()
   }
   match bottom_color {
     Some(color) if bottom_width > 0.0 =>
-      flow.push(hrule(cell.x, right, bottom, bottom_width, color))
+      flow.push(hrule(left, right, bottom, bottom_width, color))
     _ => ()
   }
   let (y1, y2) = (top - top_width / 2.0, bottom + bottom_width / 2.0)
   match left_color {
     Some(color) if left_width > 0.0 =>
-      flow.push(vrule(cell.x, y1, y2, left_width, color))
+      flow.push(vrule(left, y1, y2, left_width, color))
     _ => ()
   }
   match right_color {
@@ -824,22 +927,31 @@ fn Converter::draw_cell_borders(
 fn Converter::draw_cell_content(
   self : Converter,
   cell : TableCell,
+  table_left : Double,
   top : Double,
   spanned_content_height : Double,
 ) -> Unit {
   let flow = self.flow
   let (_, pad_right, _, pad_left) = cell.padding
+  let cell_left = table_left + cell.x
   match cell.content {
     TextContent(lines, metrics, base) => {
       let face = flow.font(base)
       // the text box is one point taller than the content (FPTolerance);
       // asciidoctor-pdf centres the text on its own height
-      let box_height = spanned_content_height + 1.0
-      let text_height = text_box_height(lines, face, base, metrics)
       let offset = match cell.valign {
         VTop => 0.0
-        VCenter => (box_height - text_height) * 0.5
-        VBottom => box_height - text_height
+        VCenter =>
+          (
+            spanned_content_height +
+            1.0 -
+            text_box_height(lines, face, base, metrics)
+          ) *
+          0.5
+        VBottom =>
+          spanned_content_height +
+          1.0 -
+          text_box_height(lines, face, base, metrics)
       }
       let mut baseline = top + offset
       for index, line in lines {
@@ -853,7 +965,7 @@ fn Converter::draw_cell_content(
         } else {
           baseline + h + metrics.leading
         }
-        flow.ink_line(line, cell.x + pad_left, baseline)
+        flow.ink_line(line, cell_left + pad_left, baseline)
       }
     }
     AsciiDocContent(inner, align) => {
@@ -875,8 +987,8 @@ fn Converter::draw_cell_content(
         flow.bottom,
       )
       let pages = flow.model.pages.length()
-      flow.left = cell.x + pad_left
-      flow.right = cell.x + cell.width - pad_right
+      flow.left = cell_left + pad_left
+      flow.right = cell_left + cell.width - pad_right
       // the content may take a page's height from the cell's top (less the
       // padding), even past the bottom margin (`draw_content`)
       flow.bottom = top +
@@ -920,6 +1032,7 @@ fn Converter::draw_table_rows(
   layout : TableLayout,
   rows : Array[Int32],
   start_row : Int32,
+  table_left : Double,
 ) -> Unit {
   let flow = self.flow
   let tops : Map[Int32, Double] = Map([])
@@ -951,7 +1064,7 @@ fn Converter::draw_table_rows(
       Some(color) =>
         flow.push(
           rect_item(
-            cell.x,
+            table_left + cell.x,
             tops.get(cell.row).unwrap(),
             cell.width,
             layout.span_height(cell),
@@ -964,57 +1077,29 @@ fn Converter::draw_table_rows(
   for cell in on_page {
     let top = tops.get(cell.row).unwrap()
     let height = layout.span_height(cell)
-    self.draw_cell_borders(layout, cell, top, height)
+    self.draw_cell_borders(layout, cell, table_left, top, height)
     let (pad_top, _, pad_bottom, _) = cell.padding
-    self.draw_cell_content(cell, top + pad_top, height - pad_top - pad_bottom)
+    self.draw_cell_content(
+      cell,
+      table_left,
+      top + pad_top,
+      height - pad_top - pad_bottom,
+    )
   }
 }
 
 ///|
 fn Converter::convert_table(self : Converter, node : @core.Node) -> Unit {
-  let unbreakable = node.has_option("unbreakable")
-  if !self.flow.at_page_top() &&
-    (
-      unbreakable ||
-      (node.has_option("breakable") && (node.has_title() || node.id is Some(_)))
-    ) {
-    // asciidoctor-pdf puts the table in an open block holding its id and
-    // its caption (as a tared caption, full width), and arranges that; the
-    // margin below is the table's (`next_enclosed_block` of a table
-    // container)
-    self.arrange_block(keep_together=unbreakable, fn(c) {
-      c.add_dest(node)
-      if node.has_title() {
-        c.flow.tared(() => {
-          c.ink_caption(node.captioned_title(), category="table")
-        })
-      }
-      c.convert_table_body(node, contained=true)
-    })
-    return
-  }
-  self.convert_table_body(node)
-}
-
-///|
-/// A table as prawn-table draws it; `contained` when inside the open block
-/// asciidoctor-pdf wraps a titled breakable or an unbreakable table in:
-/// the block has the destination and the caption.
-fn Converter::convert_table_body(
-  self : Converter,
-  node : @core.Node,
-  contained~ : Bool = false,
-) -> Unit {
   let flow = self.flow
-  if !contained {
-    self.add_dest(node)
-  }
   let pct = node.attributes
     .get("tablepcwidth")
     .map(v => v.to_f())
     .unwrap_or(100.0)
+  let colors = table_colors()
+  let tt = table_theme(colors)
   let columns_spec = node.columns()
   let columns : Array[Double] = []
+  let mut auto_cache : Map[(Int32, Int32), AutoCellCache]? = None
   let table_width = if node.has_option("autowidth") {
     // prawn-table sizes the columns to their content, within the width
     // given by a `width` attribute or the `stretch` role
@@ -1025,7 +1110,14 @@ fn Converter::convert_table_body(
     } else {
       None
     }
-    columns.append(self.autowidth_columns(node, flow.width(), requested))
+    let (cols, cache) = self.autowidth_columns(
+      node,
+      flow.width(),
+      requested,
+      tt,
+    )
+    auto_cache = Some(cache)
+    columns.append(cols)
     columns.fold(init=0.0, (a, b) => a + b)
   } else {
     flow.width() * pct / 100.0
@@ -1058,12 +1150,133 @@ fn Converter::convert_table_body(
       a
     }
   }
-  let left = match alignment {
-    Center => flow.left + (flow.width() - table_width) * 0.5
-    Right => flow.left + flow.width() - table_width
-    _ => flow.left
+  let layout = self.layout_table(node, columns, colors, tt, auto_cache)
+  let unbreakable = node.has_option("unbreakable")
+  if !self.flow.at_page_top() &&
+    (
+      unbreakable ||
+      (node.has_option("breakable") && (node.has_title() || node.id is Some(_)))
+    ) {
+    // asciidoctor-pdf puts the table in an open block holding its id and
+    // its caption (as a tared caption, full width), and arranges that; the
+    // margin below is the table's (`next_enclosed_block` of a table
+    // container)
+    self.arrange_block(keep_together=unbreakable, fn(c) {
+      c.add_dest(node)
+      if node.has_title() {
+        c.flow.tared(() => {
+          c.ink_caption(node.captioned_title(), category="table")
+        })
+      }
+      c.convert_table_body(node, layout, table_width, alignment, contained=true)
+    })
+    return
   }
-  let layout = self.layout_table(node, columns, left)
+  self.convert_table_body(node, layout, table_width, alignment)
+}
+
+///|
+/// Whether drawing `rows` produces any visible ink (background, border, or
+/// non-empty cell content). Returns true on the first cell for normal tables,
+/// while preserving Ruby/Prawn empty-page behavior for invisible tables in dry runs.
+fn TableLayout::rows_have_ink(
+  self : TableLayout,
+  rows : Array[Int32],
+  start_row : Int32,
+) -> Bool {
+  let rules = self.rules
+  for r in rows {
+    for i in self.by_row[r] {
+      let cell = self.cells[i]
+      let bg = match cell.background {
+        Some(_) => true
+        None if cell.row >= self.head_rows => {
+          let index = cell.row - @cmp.maximum(start_row, self.head_rows)
+          let n = self.row_colors.length()
+          self.row_colors[(index % n + n) % n] is Some(_)
+        }
+        None => false
+      }
+      if bg {
+        return true
+      }
+      let last_row = cell.row + cell.rowspan - 1
+      let (tw, tc) = if cell.row == 0 {
+        (rules.frame[0], rules.frame_colors[0])
+      } else if self.head_rows > 0 && cell.row == self.head_rows {
+        (rules.head, rules.head_color)
+      } else {
+        (rules.grid_rows, rules.grid_row_color)
+      }
+      if tc is Some(_) && tw > 0.0 {
+        return true
+      }
+      let (bw, bc) = if last_row == self.num_rows - 1 {
+        (rules.frame[2], rules.frame_colors[2])
+      } else if self.head_rows > 0 && last_row == self.head_rows - 1 {
+        (rules.head, rules.head_color)
+      } else {
+        (rules.grid_rows, rules.grid_row_color)
+      }
+      if bc is Some(_) && bw > 0.0 {
+        return true
+      }
+      let (lw, lc) = if cell.column == 0 {
+        (rules.frame[3], rules.frame_colors[3])
+      } else {
+        (rules.grid_cols, rules.grid_col_color)
+      }
+      if lc is Some(_) && lw > 0.0 {
+        return true
+      }
+      let (rw, rc) = if cell.column + cell.colspan >= self.num_cols {
+        (rules.frame[1], rules.frame_colors[1])
+      } else {
+        (rules.grid_cols, rules.grid_col_color)
+      }
+      if rc is Some(_) && rw > 0.0 {
+        return true
+      }
+      match cell.content {
+        TextContent(lines, _, _) =>
+          for line in lines {
+            if !line.runs.is_empty() {
+              return true
+            }
+          }
+        AsciiDocContent(inner, _) =>
+          if inner.has_blocks() || !inner.content().is_empty() {
+            return true
+          }
+      }
+    }
+  }
+  false
+}
+
+///|
+/// A table as prawn-table draws it; `contained` when inside the open block
+/// asciidoctor-pdf wraps a titled breakable or an unbreakable table in:
+/// the block has the destination and the caption.
+fn Converter::convert_table_body(
+  self : Converter,
+  node : @core.Node,
+  layout : TableLayout,
+  table_width : Double,
+  alignment : Alignment,
+  contained~ : Bool = false,
+) -> Unit {
+  let flow = self.flow
+  if !contained {
+    self.add_dest(node)
+  }
+  let table_left_now = () => {
+    match alignment {
+      Center => flow.left + (flow.width() - table_width) * 0.5
+      Right => flow.left + flow.width() - table_width
+      _ => flow.left
+    }
+  }
   let below = caption_below("table")
   // `ink_table_caption`: `table_caption_max_width` (default `fit-content`:
   // no wider than the table, and aligned with it; `none`: the full width)
@@ -1104,31 +1317,67 @@ fn Converter::convert_table_body(
   let mut rows_here : Array[Int32] = []
   let mut used = 0.0
   let mut start_row = 0
-  for r in 0..<layout.num_rows {
-    if r > 0 && !flow.fits(layout.row_height_with_span(r), y=page_top + used) {
-      // a page holding only the repeated header draws nothing
-      if rows_here.length() > layout.head_rows {
-        flow.y = page_top
-        self.draw_table_rows(layout, rows_here, start_row)
+  if flow.scratch {
+    // Pagination-only simulation in dry_run (skips border/text PageItem
+    // generation and stops early once the dry-run condition is satisfied).
+    for r in 0..<layout.num_rows {
+      if self.should_stop_dry_run() {
+        return
       }
-      flow.advance_page()
-      start_row = r
-      page_top = flow.y
-      rows_here = []
-      used = 0.0
-      if r >= layout.head_rows {
-        for h in 0..<layout.head_rows {
-          rows_here.push(h)
-          used += layout.row_heights[h]
+      if r > 0 && !flow.fits(layout.row_height_with_span(r), y=page_top + used) {
+        if rows_here.length() > layout.head_rows &&
+          flow.taring == 0 &&
+          layout.rows_have_ink(rows_here, start_row) {
+          flow.inked = true
+        }
+        flow.advance_page()
+        start_row = r
+        page_top = flow.y
+        rows_here = []
+        used = 0.0
+        if r >= layout.head_rows {
+          for h in 0..<layout.head_rows {
+            rows_here.push(h)
+            used += layout.row_heights[h]
+          }
         }
       }
+      rows_here.push(r)
+      used += layout.row_heights[r]
     }
-    rows_here.push(r)
-    used += layout.row_heights[r]
+    if !rows_here.is_empty() &&
+      flow.taring == 0 &&
+      layout.rows_have_ink(rows_here, start_row) {
+      flow.inked = true
+    }
+    flow.y = page_top + used
+  } else {
+    for r in 0..<layout.num_rows {
+      if r > 0 && !flow.fits(layout.row_height_with_span(r), y=page_top + used) {
+        // a page holding only the repeated header draws nothing
+        if rows_here.length() > layout.head_rows {
+          flow.y = page_top
+          self.draw_table_rows(layout, rows_here, start_row, table_left_now())
+        }
+        flow.advance_page()
+        start_row = r
+        page_top = flow.y
+        rows_here = []
+        used = 0.0
+        if r >= layout.head_rows {
+          for h in 0..<layout.head_rows {
+            rows_here.push(h)
+            used += layout.row_heights[h]
+          }
+        }
+      }
+      rows_here.push(r)
+      used += layout.row_heights[r]
+    }
+    flow.y = page_top
+    self.draw_table_rows(layout, rows_here, start_row, table_left_now())
+    flow.y = page_top + used
   }
-  flow.y = page_top
-  self.draw_table_rows(layout, rows_here, start_row)
-  flow.y = page_top + used
   if node.has_title() && below {
     caption(true)
   }

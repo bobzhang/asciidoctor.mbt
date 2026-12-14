@@ -247,9 +247,21 @@ pub fn resolve_theme_asset(
 // loading
 
 ///|
+/// Cached parsed bundled themes so repeated conversions skip re-parsing
+/// immutable bundled YAML files.
+let cached_base_theme : Ref[Theme?] = { val: None, }
+
+///|
+let cached_bundled_themes : Map[String, Theme] = Map([])
+
+///|
 /// `ThemeLoader.load_base_theme`: the base theme is loaded as it is, with
 /// no processing (its keys are already flat).
 pub fn load_base_theme(files : Files) -> Theme raise ThemeError {
+  match cached_base_theme.val {
+    Some(t) => return t.copy()
+    None => ()
+  }
   let data = safe_load(files.read_file(base_theme_path))
   let theme = Theme::new()
   match data {
@@ -260,7 +272,8 @@ pub fn load_base_theme(files : Files) -> Theme raise ThemeError {
     _ => ()
   }
   theme.set_dir(themes_dir)
-  theme
+  cached_base_theme.val = Some(theme)
+  theme.copy()
 }
 
 ///|
@@ -275,6 +288,18 @@ pub fn load_theme(
   let (theme_path, theme_dir) = resolve_theme_file(files, theme_name, theme_dir)
   if theme_path == base_theme_path {
     return load_base_theme(files)
+  }
+  let is_bundled = dirname(theme_path) == themes_dir &&
+    bundled_theme(basename(theme_path)) is Some(_)
+  if is_bundled {
+    match cached_bundled_themes.get(theme_path) {
+      Some(t) => {
+        let copy = t.copy()
+        copy.set_dir(theme_dir)
+        return copy
+      }
+      None => ()
+    }
   }
   let initial = Theme::new()
   initial["base_font_size"] = Int(12)
@@ -308,6 +333,10 @@ pub fn load_theme(
     }
   }
   theme.set_dir(theme_dir)
+  if is_bundled {
+    cached_bundled_themes[theme_path] = theme
+    return theme.copy()
+  }
   theme
 }
 
@@ -444,9 +473,11 @@ fn load_file_into(
 ) -> Theme raise ThemeError {
   let text = files.read_file(filename)
   // newline: :universal
-  let text = text
-    .replace_all(old="\r\n", new="\n")
-    .replace_all(old="\r", new="\n")
+  let text = if text.contains("\r") {
+    text.replace_all(old="\r\n", new="\n").replace_all(old="\r", new="\n")
+  } else {
+    text
+  }
   let text = if dirname(filename) == themes_dir {
     text
   } else {

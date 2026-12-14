@@ -271,6 +271,30 @@ fn match_markup_attributes(s : String, pos : Int32) -> Int32 {
 /// tags with double-quoted attributes, and end tags that close whatever
 /// element is open. Formatted text it cannot parse is shown as it is,
 /// markup and all (Formatter#format).
+let markup_entity_names : Array[String] = [
+  "amp", "apos", "gt", "lt", "nbsp", "quot",
+]
+
+///|
+let empty_tag_attrs : Map[String, String] = Map([])
+
+///|
+fn scan_entity_digits(s : String, from : Int32, hex : Bool) -> Int32 {
+  let n = s.length()
+  let mut k = from
+  while k < n {
+    let c = s.unsafe_get(k)
+    if (c >= '0' && c <= '9') ||
+      (hex && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+      k += 1
+    } else {
+      break
+    }
+  }
+  k
+}
+
+///|
 fn markup_parses(s : String) -> Bool {
   let n = s.length()
   let mut depth = 0
@@ -317,31 +341,16 @@ fn markup_parses(s : String) -> Bool {
       i = q + 1
     } else if c == '&' {
       let mut j = i + 1
-      let digits = fn(from : Int32, hex : Bool) {
-        let mut k = from
-        while k < n &&
-              (
-                (s[k] >= '0' && s[k] <= '9') ||
-                (
-                  hex &&
-                  ((s[k] >= 'a' && s[k] <= 'f') || (s[k] >= 'A' && s[k] <= 'F'))
-                )
-              ) {
-          k += 1
-        }
-        k
-      }
       if s[j:].has_prefix("#x") {
-        let k = digits(j + 2, true)
+        let k = scan_entity_digits(s, j + 2, true)
         guard k - (j + 2) >= 2 && k - (j + 2) <= 5 else { return false }
         j = k
       } else if s[j:].has_prefix("#") {
-        let k = digits(j + 1, false)
+        let k = scan_entity_digits(s, j + 1, false)
         guard k - (j + 1) >= 2 && k - (j + 1) <= 6 else { return false }
         j = k
       } else {
-        guard match_name(s, j, ["amp", "apos", "gt", "lt", "nbsp", "quot"])
-          is Some(k) else {
+        guard match_name(s, j, markup_entity_names) is Some(k) else {
           return false
         }
         j = k
@@ -432,6 +441,23 @@ fn parse_formatted(
   normalize~ : Bool = true,
   cjk_breaks~ : Bool = false,
 ) -> Array[Fragment] {
+  if !markup.contains("<") && !markup.contains("&") {
+    let content = if normalize { collapse_whitespace(markup) } else { markup }
+    let content = match base.text_transform {
+      Some(transform) => transform_text(content, transform)
+      None => content
+    }
+    let content = if cjk_breaks {
+      insert_cjk_line_breaks(content)
+    } else {
+      content
+    }
+    return if content.is_empty() {
+      []
+    } else {
+      [{ text: content, style: base, anchor: None, }]
+    }
+  }
   if !markup_parses(markup) {
     // shown as it is, markup and all
     let text = if normalize { collapse_whitespace(markup) } else { markup }
@@ -521,7 +547,11 @@ fn parse_formatted(
         name_end += 1
       }
       let tag = body[:name_end].to_owned()
-      let attrs = parse_tag_attributes(body[name_end:].to_owned())
+      let attrs = if name_end == body.length() {
+        empty_tag_attrs
+      } else {
+        parse_tag_attributes(body[name_end:].to_owned())
+      }
       match tag {
         "br" => {
           flush()
@@ -606,8 +636,12 @@ fn parse_formatted(
           }
       }
     } else {
-      text.write_char(c.to_int().unsafe_to_char())
+      let start = i
       i += 1
+      while i < n && markup.unsafe_get(i) != '<' {
+        i += 1
+      }
+      text.write_substring(markup, start, i - start)
     }
   }
   flush()
@@ -616,7 +650,21 @@ fn parse_formatted(
 
 ///|
 fn collapse_whitespace(text : String) -> String {
-  let sb = StringBuilder()
+  let n = text.length()
+  let mut needs_work = false
+  let mut prev_space = false
+  for i in 0..<n {
+    let c = text.unsafe_get(i)
+    if c == '\n' || c == '\t' || c == '\r' || (c == ' ' && prev_space) {
+      needs_work = true
+      break
+    }
+    prev_space = c == ' '
+  }
+  if !needs_work {
+    return text
+  }
+  let sb = StringBuilder(capacity=2 * n)
   let mut in_space = false
   for c in text {
     if c == ' ' || c == '\n' || c == '\t' || c == '\r' {

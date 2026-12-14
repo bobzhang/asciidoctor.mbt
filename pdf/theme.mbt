@@ -544,7 +544,7 @@ fn t_align(key : String, default : Alignment) -> Alignment {
 
 ///|
 fn base_font_family() -> String {
-  t_str("base_font_family").unwrap_or("Helvetica")
+  theme_cache().base_font_family
 }
 
 ///|
@@ -562,18 +562,18 @@ fn caption_margin_inside() -> Double {
 ///|
 /// The root font size (`@root_font_size`).
 fn base_font_size() -> Double {
-  t_num_or("base_font_size", 12.0)
+  theme_cache().base_font_size
 }
 
 ///|
 fn base_font_color() -> Color {
-  t_color_or("base_font_color", rgb_hex(0))
+  theme_cache().base_font_color
 }
 
 ///|
 /// `base_font_style` as (bold, italic).
 fn base_font_style() -> (Bool, Bool) {
-  font_style_of(t_str("base_font_style").unwrap_or("normal"))
+  theme_cache().base_font_style
 }
 
 ///|
@@ -582,7 +582,7 @@ fn base_font_style() -> (Bool, Bool) {
 fn base_style() -> Style {
   match session().font_scope {
     Some((style, _)) => style
-    None => text_style()
+    None => theme_cache().base_text_style
   }
 }
 
@@ -591,7 +591,7 @@ fn base_style() -> Style {
 fn base_line_height() -> Double {
   match session().font_scope {
     Some((_, line_height)) => line_height
-    None => t_num_or("base_line_height", 1.0)
+    None => theme_cache().base_line_height
   }
 }
 
