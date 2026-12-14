@@ -293,7 +293,11 @@ pub fn load_theme(
     bundled_theme(basename(theme_path)) is Some(_)
   if is_bundled {
     match cached_bundled_themes.get(theme_path) {
-      Some(t) => return t.copy()
+      Some(t) => {
+        let copy = t.copy()
+        copy.set_dir(theme_dir)
+        return copy
+      }
       None => ()
     }
   }

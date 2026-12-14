@@ -231,6 +231,14 @@ priv struct AutoCellCache {
 }
 
 ///|
+fn fragments_have_trailing_space(fragments : Array[Fragment]) -> Bool {
+  match fragments.last() {
+    Some(f) => f.text.has_suffix(" ")
+    None => false
+  }
+}
+
+///|
 /// A text cell: its lines, line metrics and natural height after the
 /// cell's style (`convert_table`'s `case cell.style`).
 fn Converter::text_cell_content(
@@ -259,7 +267,9 @@ fn Converter::text_cell_content(
   let inner = width - pad_left - pad_right + 1.0
   let align = cell_align(cell)
   let lines = match cached_lines {
-    Some((pre_lines, widest)) if align == Left && widest <= inner => pre_lines
+    Some((pre_lines, widest)) if align == Left &&
+      widest <= inner &&
+      !fragments_have_trailing_space(fragments) => pre_lines
     _ => typeset_lines(fragments, flow.text(), inner, align)
   }
   // Cell::Text#natural_content_height: the box's height and its line gap,
@@ -1166,6 +1176,85 @@ fn Converter::convert_table(self : Converter, node : @core.Node) -> Unit {
 }
 
 ///|
+/// Whether drawing `rows` produces any visible ink (background, border, or
+/// non-empty cell content). Returns true on the first cell for normal tables,
+/// while preserving Ruby/Prawn empty-page behavior for invisible tables in dry runs.
+fn TableLayout::rows_have_ink(
+  self : TableLayout,
+  rows : Array[Int32],
+  start_row : Int32,
+) -> Bool {
+  let rules = self.rules
+  for r in rows {
+    for i in self.by_row[r] {
+      let cell = self.cells[i]
+      let bg = match cell.background {
+        Some(_) => true
+        None if cell.row >= self.head_rows => {
+          let index = cell.row - @cmp.maximum(start_row, self.head_rows)
+          let n = self.row_colors.length()
+          self.row_colors[(index % n + n) % n] is Some(_)
+        }
+        None => false
+      }
+      if bg {
+        return true
+      }
+      let last_row = cell.row + cell.rowspan - 1
+      let (tw, tc) = if cell.row == 0 {
+        (rules.frame[0], rules.frame_colors[0])
+      } else if self.head_rows > 0 && cell.row == self.head_rows {
+        (rules.head, rules.head_color)
+      } else {
+        (rules.grid_rows, rules.grid_row_color)
+      }
+      if tc is Some(_) && tw > 0.0 {
+        return true
+      }
+      let (bw, bc) = if last_row == self.num_rows - 1 {
+        (rules.frame[2], rules.frame_colors[2])
+      } else if self.head_rows > 0 && last_row == self.head_rows - 1 {
+        (rules.head, rules.head_color)
+      } else {
+        (rules.grid_rows, rules.grid_row_color)
+      }
+      if bc is Some(_) && bw > 0.0 {
+        return true
+      }
+      let (lw, lc) = if cell.column == 0 {
+        (rules.frame[3], rules.frame_colors[3])
+      } else {
+        (rules.grid_cols, rules.grid_col_color)
+      }
+      if lc is Some(_) && lw > 0.0 {
+        return true
+      }
+      let (rw, rc) = if cell.column + cell.colspan >= self.num_cols {
+        (rules.frame[1], rules.frame_colors[1])
+      } else {
+        (rules.grid_cols, rules.grid_col_color)
+      }
+      if rc is Some(_) && rw > 0.0 {
+        return true
+      }
+      match cell.content {
+        TextContent(lines, _, _) =>
+          for line in lines {
+            if !line.runs.is_empty() {
+              return true
+            }
+          }
+        AsciiDocContent(inner, _) =>
+          if inner.has_blocks() || !inner.content().is_empty() {
+            return true
+          }
+      }
+    }
+  }
+  false
+}
+
+///|
 /// A table as prawn-table draws it; `contained` when inside the open block
 /// asciidoctor-pdf wraps a titled breakable or an unbreakable table in:
 /// the block has the destination and the caption.
@@ -1181,10 +1270,12 @@ fn Converter::convert_table_body(
   if !contained {
     self.add_dest(node)
   }
-  let table_left = match alignment {
-    Center => flow.left + (flow.width() - table_width) * 0.5
-    Right => flow.left + flow.width() - table_width
-    _ => flow.left
+  let table_left_now = () => {
+    match alignment {
+      Center => flow.left + (flow.width() - table_width) * 0.5
+      Right => flow.left + flow.width() - table_width
+      _ => flow.left
+    }
   }
   let below = caption_below("table")
   // `ink_table_caption`: `table_caption_max_width` (default `fit-content`:
@@ -1234,10 +1325,13 @@ fn Converter::convert_table_body(
         return
       }
       if r > 0 && !flow.fits(layout.row_height_with_span(r), y=page_top + used) {
-        if rows_here.length() > layout.head_rows && flow.taring == 0 {
+        if rows_here.length() > layout.head_rows &&
+          flow.taring == 0 &&
+          layout.rows_have_ink(rows_here, start_row) {
           flow.inked = true
         }
         flow.advance_page()
+        start_row = r
         page_top = flow.y
         rows_here = []
         used = 0.0
@@ -1251,7 +1345,9 @@ fn Converter::convert_table_body(
       rows_here.push(r)
       used += layout.row_heights[r]
     }
-    if !rows_here.is_empty() && flow.taring == 0 {
+    if !rows_here.is_empty() &&
+      flow.taring == 0 &&
+      layout.rows_have_ink(rows_here, start_row) {
       flow.inked = true
     }
     flow.y = page_top + used
@@ -1261,7 +1357,7 @@ fn Converter::convert_table_body(
         // a page holding only the repeated header draws nothing
         if rows_here.length() > layout.head_rows {
           flow.y = page_top
-          self.draw_table_rows(layout, rows_here, start_row, table_left)
+          self.draw_table_rows(layout, rows_here, start_row, table_left_now())
         }
         flow.advance_page()
         start_row = r
@@ -1279,7 +1375,7 @@ fn Converter::convert_table_body(
       used += layout.row_heights[r]
     }
     flow.y = page_top
-    self.draw_table_rows(layout, rows_here, start_row, table_left)
+    self.draw_table_rows(layout, rows_here, start_row, table_left_now())
     flow.y = page_top + used
   }
   if node.has_title() && below {
