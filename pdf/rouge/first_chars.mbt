@@ -27,6 +27,16 @@ fn FirstChars::add_ascii(self : FirstChars, c : Int32, ci : Bool) -> Unit {
     }
   } else {
     self.non_ascii = true
+    if ci {
+      // Only two non-ASCII code points fold into ASCII in Onigmo's table.
+      if c == 0x212A {
+        self.ascii['k'] = true
+        self.ascii['K'] = true
+      } else if c == 0x017F {
+        self.ascii['s'] = true
+        self.ascii['S'] = true
+      }
+    }
   }
 }
 
@@ -50,6 +60,16 @@ fn FirstChars::add_range(
   }
   if hi >= 128 {
     self.non_ascii = true
+    if ci {
+      if lo <= 0x017F && hi >= 0x017F {
+        self.ascii['s'] = true
+        self.ascii['S'] = true
+      }
+      if lo <= 0x212A && hi >= 0x212A {
+        self.ascii['k'] = true
+        self.ascii['K'] = true
+      }
+    }
   }
 }
 
@@ -115,6 +135,7 @@ fn add_posix_class(
     "cntrl" => {
       tmp.add_range(0, 31, false)
       tmp.ascii[127] = true
+      tmp.non_ascii = true // U+0080..U+009F C1 controls
     }
     "digit" => {
       tmp.add_range('0', '9', false)
@@ -264,6 +285,7 @@ fn add_unicode_property(
     "cntrl" => {
       tmp.add_range(0, 31, false)
       tmp.ascii[127] = true
+      tmp.non_ascii = true // U+0080..U+009F C1 controls
     }
     _ =>
       match property_ranges(raw_name) {
@@ -458,8 +480,10 @@ fn add_shorthand_escape(
       if in_class {
         None
       } else {
-        fc.ascii['\r'] = true
         fc.ascii['\n'] = true
+        fc.ascii[0x0B] = true
+        fc.ascii[0x0C] = true
+        fc.ascii['\r'] = true
         fc.non_ascii = true
         Some(i + 1)
       }
@@ -577,7 +601,8 @@ fn parse_char_class(
           }
           None =>
             if next_i + 1 < n && p.unsafe_get(next_i + 1) == 'b' {
-              hi_cp = Some(0x08)
+              // Matches regex/ast.mbt range-end escape behavior (literal 'b').
+              hi_cp = Some('b')
               next_i = next_i + 2
             } else {
               unknown = true
@@ -644,86 +669,131 @@ fn parse_char_class(
 }
 
 ///|
-/// Skip an optional quantifier at `i` (after an atom). Returns `(nullable_by_quant, next_i)`.
-fn parse_quantifier(p : String, start : Int32) -> (Bool, Int32) {
-  let n = p.length()
-  if start >= n {
-    return (false, start)
+fn skip_ext_ws(p : String, start : Int32, ext : Bool) -> Int32 {
+  if !ext {
+    return start
   }
-  let c = p.unsafe_get(start).to_int()
-  let (is_zero, after_q) = match c {
-    '*' | '?' => (true, start + 1)
-    '+' => (false, start + 1)
-    '{' => {
-      let mut j = start + 1
-      let mut min_val = 0
-      let mut has_min = false
-      while j < n {
-        let d = p.unsafe_get(j).to_int()
-        if d >= '0' && d <= '9' {
-          min_val = min_val * 10 + (d - '0')
-          has_min = true
-          j += 1
-        } else {
-          break
-        }
+  let n = p.length()
+  let mut i = start
+  while i < n {
+    let c = p.unsafe_get(i).to_int()
+    if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0x0C || c == 0x0B {
+      i += 1
+    } else if c == '#' {
+      while i < n && p.unsafe_get(i) != '\n' {
+        i += 1
       }
-      if j < n && p.unsafe_get(j) == '}' && has_min {
-        (min_val == 0, j + 1)
-      } else if j < n && p.unsafe_get(j) == ',' {
-        j += 1
-        let mut has_max = false
+    } else {
+      break
+    }
+  }
+  i
+}
+
+///|
+/// Skip zero or more stacked quantifiers following an atom (matching
+/// `regex/ast.mbt`'s `parse_quantifiers`, including Ruby's `{n}?` -> `(?:x{n})?`
+/// and extended-mode whitespace/comments before quantifiers).
+/// Returns `(nullable_by_quant, next_i)`.
+fn parse_quantifiers(p : String, start : Int32, ext : Bool) -> (Bool, Int32) {
+  let n = p.length()
+  let mut i = start
+  let mut any_zero = false
+  while true {
+    let q_pos = skip_ext_ws(p, i, ext)
+    if q_pos >= n {
+      break
+    }
+    let c = p.unsafe_get(q_pos).to_int()
+    let (is_zero, fixed, after_q) = match c {
+      '*' | '?' => (true, false, q_pos + 1)
+      '+' => (false, false, q_pos + 1)
+      '{' => {
+        let mut j = q_pos + 1
+        let mut min_val = 0
+        let mut has_min = false
         while j < n {
           let d = p.unsafe_get(j).to_int()
           if d >= '0' && d <= '9' {
-            has_max = true
+            min_val = min_val * 10 + (d - '0')
+            has_min = true
             j += 1
           } else {
             break
           }
         }
-        if j < n && p.unsafe_get(j) == '}' && (has_min || has_max) {
-          (!has_min || min_val == 0, j + 1)
+        if j < n && p.unsafe_get(j) == '}' && has_min {
+          (min_val == 0, true, j + 1)
+        } else if j < n && p.unsafe_get(j) == ',' {
+          j += 1
+          let mut has_max = false
+          while j < n {
+            let d = p.unsafe_get(j).to_int()
+            if d >= '0' && d <= '9' {
+              has_max = true
+              j += 1
+            } else {
+              break
+            }
+          }
+          if j < n && p.unsafe_get(j) == '}' && (has_min || has_max) {
+            (!has_min || min_val == 0, false, j + 1)
+          } else {
+            break
+          }
         } else {
-          return (false, start)
+          break
         }
-      } else {
-        return (false, start)
+      }
+      _ => break
+    }
+    if is_zero {
+      any_zero = true
+    }
+    let mut next_i = after_q
+    if next_i < n {
+      let mod_c = p.unsafe_get(next_i)
+      if mod_c == '?' && !fixed {
+        next_i += 1
+      } else if mod_c == '+' && c != '{' {
+        next_i += 1
       }
     }
-    _ => return (false, start)
+    i = next_i
   }
-  let mut next_i = after_q
-  if next_i < n {
-    let mod_c = p.unsafe_get(next_i)
-    if mod_c == '?' || mod_c == '+' {
-      next_i += 1
-    }
-  }
-  (is_zero, next_i)
+  (any_zero, i)
 }
 
 ///|
 /// Parse an alternation `seq1 | seq2 | ...` up to `)` (when `in_group` is true)
-/// or end of string. Returns `(FirstChars?, nullable, next_i)` with `next_i < 0`
-/// indicating a parse bailout (caller should treat the whole pattern as `None`).
+/// or end of string. Inline flag groups (`(?i)`, `(?x)`, `(?m)`) propagate into
+/// subsequent `|` branches of the same enclosing group, matching `regex/ast.mbt`.
+/// Returns `(FirstChars?, nullable, next_i)` with `next_i < 0` indicating bailout.
 fn parse_alt(
   p : String,
   start : Int32,
-  ci : Bool,
-  dotall : Bool,
-  ext : Bool,
+  init_ci : Bool,
+  init_dotall : Bool,
+  init_ext : Bool,
   in_group : Bool,
 ) -> (FirstChars?, Bool, Int32) {
   let n = p.length()
   let mut acc : FirstChars? = Some(FirstChars::empty())
   let mut any_null = false
   let mut i = start
+  let mut ci = init_ci
+  let mut dotall = init_dotall
+  let mut ext = init_ext
   while true {
-    let (seq_fc, seq_null, next_i) = parse_seq(p, i, ci, dotall, ext)
+    let (seq_fc, seq_null, next_i, next_ci, next_dot, next_ext) = parse_seq(
+      p, i, ci, dotall, ext,
+    )
     if next_i < 0 {
       return (None, true, -1)
     }
+    ci = next_ci
+    dotall = next_dot
+    ext = next_ext
     any_null = any_null || seq_null
     acc = match (acc, seq_fc) {
       (Some(a), Some(b)) => {
@@ -755,7 +825,7 @@ fn parse_seq(
   init_ci : Bool,
   init_dotall : Bool,
   init_ext : Bool,
-) -> (FirstChars?, Bool, Int32) {
+) -> (FirstChars?, Bool, Int32, Bool, Bool, Bool) {
   let n = p.length()
   let mut i = start
   let mut ci = init_ci
@@ -791,13 +861,13 @@ fn parse_seq(
     if c == '(' {
       if i + 1 < n && p.unsafe_get(i + 1) == '?' {
         if i + 2 >= n {
-          return (None, true, -1)
+          return (None, true, -1, ci, dotall, ext)
         }
         let k = p.unsafe_get(i + 2).to_int()
         if k == ':' || k == '>' {
           let (g_fc, g_null, ni) = parse_alt(p, i + 3, ci, dotall, ext, true)
           if ni < 0 {
-            return (None, true, -1)
+            return (None, true, -1, ci, dotall, ext)
           }
           atom_fc = g_fc
           atom_null = g_null
@@ -805,7 +875,7 @@ fn parse_seq(
         } else if k == '=' || k == '!' {
           let (_, _, ni) = parse_alt(p, i + 3, ci, dotall, ext, true)
           if ni < 0 {
-            return (None, true, -1)
+            return (None, true, -1, ci, dotall, ext)
           }
           atom_fc = Some(FirstChars::empty())
           atom_null = true
@@ -823,18 +893,17 @@ fn parse_seq(
             }
           }
           if j >= n {
-            return (None, true, -1)
+            return (None, true, -1, ci, dotall, ext)
           }
           atom_fc = Some(FirstChars::empty())
           atom_null = true
-          can_quant = false
           i = j + 1
         } else if k == '<' && i + 3 < n {
           let k2 = p.unsafe_get(i + 3).to_int()
           if k2 == '=' || k2 == '!' {
             let (_, _, ni) = parse_alt(p, i + 4, ci, dotall, ext, true)
             if ni < 0 {
-              return (None, true, -1)
+              return (None, true, -1, ci, dotall, ext)
             }
             atom_fc = Some(FirstChars::empty())
             atom_null = true
@@ -845,11 +914,11 @@ fn parse_seq(
               j += 1
             }
             if j >= n {
-              return (None, true, -1)
+              return (None, true, -1, ci, dotall, ext)
             }
             let (g_fc, g_null, ni) = parse_alt(p, j + 1, ci, dotall, ext, true)
             if ni < 0 {
-              return (None, true, -1)
+              return (None, true, -1, ci, dotall, ext)
             }
             atom_fc = g_fc
             atom_null = g_null
@@ -861,11 +930,11 @@ fn parse_seq(
             j += 1
           }
           if j >= n {
-            return (None, true, -1)
+            return (None, true, -1, ci, dotall, ext)
           }
           let (g_fc, g_null, ni) = parse_alt(p, j + 1, ci, dotall, ext, true)
           if ni < 0 {
-            return (None, true, -1)
+            return (None, true, -1, ci, dotall, ext)
           }
           atom_fc = g_fc
           atom_null = g_null
@@ -896,7 +965,7 @@ fn parse_seq(
             j += 1
           }
           if !valid || j >= n {
-            return (None, true, -1)
+            return (None, true, -1, ci, dotall, ext)
           }
           if p.unsafe_get(j) == ')' {
             ci = n_ci
@@ -916,19 +985,19 @@ fn parse_seq(
               true,
             )
             if ni < 0 {
-              return (None, true, -1)
+              return (None, true, -1, ci, dotall, ext)
             }
             atom_fc = g_fc
             atom_null = g_null
             i = ni
           }
         } else {
-          return (None, true, -1)
+          return (None, true, -1, ci, dotall, ext)
         }
       } else {
         let (g_fc, g_null, ni) = parse_alt(p, i + 1, ci, dotall, ext, true)
         if ni < 0 {
-          return (None, true, -1)
+          return (None, true, -1, ci, dotall, ext)
         }
         atom_fc = g_fc
         atom_null = g_null
@@ -937,7 +1006,7 @@ fn parse_seq(
     } else if c == '[' {
       let (cls_fc, ni) = parse_char_class(p, i, ci)
       if ni < 0 {
-        return (None, true, -1)
+        return (None, true, -1, ci, dotall, ext)
       }
       atom_fc = cls_fc
       atom_null = false
@@ -959,7 +1028,7 @@ fn parse_seq(
       i += 1
     } else if c == '\\' {
       if i + 1 >= n {
-        return (None, true, -1)
+        return (None, true, -1, ci, dotall, ext)
       }
       let e = p.unsafe_get(i + 1).to_int()
       match e {
@@ -973,7 +1042,7 @@ fn parse_seq(
           atom_null = true
           i += 2
         }
-        'k' => return (None, true, -1)
+        'k' => return (None, true, -1, ci, dotall, ext)
         _ =>
           match parse_char_escape(p, i + 1) {
             Some((cp, ni)) => {
@@ -991,7 +1060,7 @@ fn parse_seq(
                   atom_null = false
                   i = ni
                 }
-                None => return (None, true, -1)
+                None => return (None, true, -1, ci, dotall, ext)
               }
             }
           }
@@ -1010,7 +1079,7 @@ fn parse_seq(
       i += 1
     }
     if can_quant {
-      let (q_null, ni) = parse_quantifier(p, i)
+      let (q_null, ni) = parse_quantifiers(p, i, ext)
       if q_null {
         atom_null = true
       }
@@ -1029,7 +1098,7 @@ fn parse_seq(
       }
     }
   }
-  (acc, all_null, i)
+  (acc, all_null, i, ci, dotall, ext)
 }
 
 ///|

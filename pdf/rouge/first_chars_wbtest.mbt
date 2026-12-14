@@ -86,3 +86,71 @@ test "compute_first_chars posix and unicode properties" {
   assert_false(fc_np.ascii['.'])
   assert_true(fc_np.non_ascii)
 }
+
+///|
+test "compute_first_chars inline flags across alternations and stacked quantifiers" {
+  // Inline (?i) carries into later | branches
+  let fc_alt_i = compute_first_chars("(?i)foo|bar", "").unwrap()
+  assert_true(fc_alt_i.ascii['f'])
+  assert_true(fc_alt_i.ascii['F'])
+  assert_true(fc_alt_i.ascii['b'])
+  assert_true(fc_alt_i.ascii['B'])
+
+  // Inline (?x) carries into later | branches
+  let fc_alt_x = compute_first_chars("(?x)a| b", "").unwrap()
+  assert_true(fc_alt_x.ascii['a'])
+  assert_true(fc_alt_x.ascii['b'])
+  assert_false(fc_alt_x.ascii[' '])
+
+  // Ruby stacked quantifiers: a{2}?b -> (?:a{2})?b, a{2}*b, a+*b
+  for pat in ["a{2}?b", "a{2}*b", "a+*b"] {
+    let fc = compute_first_chars(pat, "").unwrap()
+    assert_true(fc.ascii['a'])
+    assert_true(fc.ascii['b'])
+    assert_false(fc.ascii['c'])
+  }
+
+  // Extended-mode whitespace before quantifier
+  let fc_x_q = compute_first_chars("a ?b", "x").unwrap()
+  assert_true(fc_x_q.ascii['a'])
+  assert_true(fc_x_q.ascii['b'])
+
+  // Quantified comment group
+  let fc_cmt = compute_first_chars("(?#c)?a", "").unwrap()
+  assert_true(fc_cmt.ascii['a'])
+  assert_false(fc_cmt.ascii['?'])
+}
+
+///|
+test "compute_first_chars non-ascii case folding, linebreak, cntrl, and range-end \\b" {
+  // U+212A Kelvin sign folds to k/K; U+017F long s folds to s/S
+  let fc_k = compute_first_chars("\\u212A", "i").unwrap()
+  assert_true(fc_k.ascii['k'])
+  assert_true(fc_k.ascii['K'])
+  assert_true(fc_k.non_ascii)
+
+  let fc_s = compute_first_chars("[\\u0100-\\u017F]", "i").unwrap()
+  assert_true(fc_s.ascii['s'])
+  assert_true(fc_s.ascii['S'])
+  assert_true(fc_s.non_ascii)
+
+  // \R includes \v (0x0B) and \f (0x0C) in addition to \r and \n
+  let fc_r = compute_first_chars("\\R", "").unwrap()
+  assert_true(fc_r.ascii['\n'])
+  assert_true(fc_r.ascii['\r'])
+  assert_true(fc_r.ascii[0x0B])
+  assert_true(fc_r.ascii[0x0C])
+  assert_true(fc_r.non_ascii)
+
+  // cntrl includes C1 controls (non_ascii = true)
+  let fc_cntrl = compute_first_chars("[[:cntrl:]]", "").unwrap()
+  assert_true(fc_cntrl.non_ascii)
+  let fc_pcntrl = compute_first_chars("\\p{Cntrl}", "").unwrap()
+  assert_true(fc_pcntrl.non_ascii)
+
+  // Range-end \b matches engine's literal 'b'
+  let fc_rb = compute_first_chars("[\\t-\\b]", "").unwrap()
+  assert_true(fc_rb.ascii['\t'])
+  assert_true(fc_rb.ascii['a'])
+  assert_true(fc_rb.ascii['b'])
+}

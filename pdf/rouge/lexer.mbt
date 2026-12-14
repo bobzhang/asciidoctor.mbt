@@ -66,6 +66,7 @@ struct State {
   name : String
   rules : Array[Rule]
   mut prepared : Bool
+  mut use_ascii_table : Bool
   mut ascii_rules : FixedArray[Array[FlatRule]]
   mut non_ascii_rules : Array[FlatRule]
 }
@@ -76,6 +77,7 @@ fn State::make(name : String, rules : Array[Rule]) -> State {
     name,
     rules,
     prepared: false,
+    use_ascii_table: false,
     ascii_rules: FixedArray::make(0, []),
     non_ascii_rules: [],
   }
@@ -468,6 +470,15 @@ fn Lexer::prepare_state(self : Lexer, state : State) -> Unit {
     visiting.insert(state.name)
   }
   self.flatten_rules(state.rules, flat, visiting)
+  // Avoid allocating 128 bucket arrays for tiny or anonymous (`push_rules`) states;
+  // `step` still filters each rule in O(1) using `r.first`.
+  if flat.length() <= 4 || state.name == "#anonymous" {
+    state.use_ascii_table = false
+    state.ascii_rules = FixedArray::make(0, [])
+    state.non_ascii_rules = flat
+    state.prepared = true
+    return
+  }
   let buckets : FixedArray[Array[FlatRule]] = FixedArray::makei(128, fn(_) {
     []
   })
@@ -492,6 +503,7 @@ fn Lexer::prepare_state(self : Lexer, state : State) -> Unit {
       }
     }
   }
+  state.use_ascii_table = true
   state.ascii_rules = buckets
   state.non_ascii_rules = non_ascii
   state.prepared = true
@@ -512,14 +524,31 @@ fn Lexer::step(
     self.prepare_state(state)
   }
   let c = text.unsafe_get(pos).to_int()
-  let rules = if c < 128 {
-    state.ascii_rules.unsafe_get(c)
+  let (rules, check_first) = if state.use_ascii_table {
+    if c < 128 {
+      (state.ascii_rules.unsafe_get(c), false)
+    } else {
+      (state.non_ascii_rules, false)
+    }
   } else {
-    state.non_ascii_rules
+    (state.non_ascii_rules, true)
   }
   for r in rules {
     if r.at_bol && !bol {
       continue
+    }
+    if check_first {
+      match r.first {
+        Some(fc) =>
+          if c < 128 {
+            if !fc.ascii.unsafe_get(c) {
+              continue
+            }
+          } else if !fc.non_ascii {
+            continue
+          }
+        None => ()
+      }
     }
     if r.can_match is Some(possible) && !possible(text, pos) {
       continue
