@@ -33,22 +33,14 @@ fn delimited_block_info(tip : String) -> (Context, Array[String])? {
 }
 
 ///|
-fn is_delimited_block_head(head : String) -> Bool {
-  match head {
-    "--"
-    | ".."
-    | "=="
-    | "**"
-    | "__"
-    | "++"
-    | "|="
-    | ",="
-    | ":="
-    | "!="
-    | "~~"
-    | "//"
-    | "``" => true
-    _ => false
+fn is_delimited_block_head_units(c0 : UInt16, c1 : UInt16) -> Bool {
+  if c0 == c1 {
+    match c0 {
+      '-' | '.' | '=' | '*' | '_' | '+' | '~' | '/' | '`' => true
+      _ => false
+    }
+  } else {
+    c1 == '=' && (c0 == '|' || c0 == ',' || c0 == ':' || c0 == '!')
   }
 }
 
@@ -57,7 +49,8 @@ fn is_delimited_block_head(head : String) -> Bool {
 fn is_delimited_block(line0 : String) -> BlockMatchData? {
   let mut line = line0
   let mut line_len = line.length()
-  if !(line_len > 1 && is_delimited_block_head(@rb.slice(line, 0, 2))) {
+  if !(line_len > 1 &&
+    is_delimited_block_head_units(line.unsafe_get(0), line.unsafe_get(1))) {
     return None
   }
   let mut tip = ""
@@ -772,9 +765,11 @@ fn next_block(
           )
         }
         match block {
-          Some(b) =>
+          Some(b) if lines
+            .iter()
+            .any(l => l.contains("[[") || l.contains("or:")) =>
             catalog_inline_anchors(lines.join("\n"), b, document, reader)
-          None => ()
+          _ => ()
         }
       }
     }

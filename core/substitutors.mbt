@@ -174,19 +174,152 @@ pub fn Node::apply_reftext_subs(self : Node, text : String) -> String {
 }
 
 ///|
+fn has_delim_pair(text : String, delim : String, min_gap : Int32) -> Bool {
+  match text.find(delim) {
+    Some(i) => @rb.index_of(text, delim, from=i + min_gap) is Some(_)
+    None => false
+  }
+}
+
+///|
+priv struct QuoteCounts {
+  mut star : Int32
+  mut under : Int32
+  mut tick : Int32
+  mut hash : Int32
+  mut caret : Int32
+  mut tilde : Int32
+  mut dquot : Int32
+  mut squot : Int32
+  mut plus : Int32
+}
+
+///|
+fn scan_quote_chars(text : String) -> QuoteCounts {
+  let c : QuoteCounts = {
+    star: 0,
+    under: 0,
+    tick: 0,
+    hash: 0,
+    caret: 0,
+    tilde: 0,
+    dquot: 0,
+    squot: 0,
+    plus: 0,
+  }
+  let n = text.length()
+  for i in 0..<n {
+    match text.unsafe_get(i) {
+      '*' => c.star += 1
+      '_' => c.under += 1
+      '`' => c.tick += 1
+      '#' => c.hash += 1
+      '^' => c.caret += 1
+      '~' => c.tilde += 1
+      '"' => c.dquot += 1
+      '\'' => c.squot += 1
+      '+' => c.plus += 1
+      _ => ()
+    }
+  }
+  c
+}
+
+///|
+fn quote_rule_possible(
+  text : String,
+  c : QuoteCounts,
+  compat : Bool,
+  idx : Int32,
+) -> Bool {
+  if !compat {
+    match idx {
+      0 => c.star >= 4 && has_delim_pair(text, "**", 3)
+      1 => c.star >= 2
+      2 =>
+        c.tick >= 2 &&
+        c.dquot >= 2 &&
+        text.contains("\"`") &&
+        text.contains("`\"")
+      3 =>
+        c.tick >= 2 &&
+        c.squot >= 2 &&
+        text.contains("'`") &&
+        text.contains("`'")
+      4 => c.tick >= 4 && has_delim_pair(text, "``", 3)
+      5 => c.tick >= 2
+      6 => c.under >= 4 && has_delim_pair(text, "__", 3)
+      7 => c.under >= 2
+      8 => c.hash >= 4 && has_delim_pair(text, "##", 3)
+      9 => c.hash >= 2
+      10 => c.caret >= 2
+      11 => c.tilde >= 2
+      _ => true
+    }
+  } else {
+    match idx {
+      0 => c.star >= 4 && has_delim_pair(text, "**", 3)
+      1 => c.star >= 2
+      2 =>
+        c.tick >= 2 &&
+        c.squot >= 2 &&
+        text.contains("``") &&
+        text.contains("''")
+      3 => c.squot >= 2
+      4 => c.tick >= 1 && c.squot >= 1
+      5 => c.plus >= 4 && has_delim_pair(text, "++", 3)
+      6 => c.plus >= 2
+      7 => c.under >= 4 && has_delim_pair(text, "__", 3)
+      8 => c.under >= 2
+      9 => c.hash >= 4 && has_delim_pair(text, "##", 3)
+      10 => c.hash >= 2
+      11 => c.caret >= 2
+      12 => c.tilde >= 2
+      _ => true
+    }
+  }
+}
+
+///|
 /// Applies inline quote substitutions.
 pub fn Node::sub_quotes(self : Node, text : String) -> String {
   let compat = self.document().compat_mode()
-  let sniff = quoted_text_sniff_rx
-    .get(if compat { "true" } else { "false" })
-    .unwrap()
-  if !sniff.matches(text) {
+  let mut counts = scan_quote_chars(text)
+  let any_possible = if compat {
+    counts.star >= 2 ||
+    counts.under >= 2 ||
+    counts.squot >= 2 ||
+    counts.plus >= 2 ||
+    counts.hash >= 2 ||
+    counts.caret >= 2 ||
+    counts.tilde >= 2 ||
+    (counts.tick >= 1 && counts.squot >= 1)
+  } else {
+    counts.star >= 2 ||
+    counts.under >= 2 ||
+    counts.tick >= 2 ||
+    counts.hash >= 2 ||
+    counts.caret >= 2 ||
+    counts.tilde >= 2
+  }
+  if !any_possible {
     return text
   }
   let mut text = text
-  for q in (if compat { quote_subs_compat } else { quote_subs_normal }) {
+  let subs = if compat { quote_subs_compat } else { quote_subs_normal }
+  for i, q in subs {
+    if !quote_rule_possible(text, counts, compat, i) {
+      continue
+    }
     let (type_, scope, pattern) = q
-    text = pattern.replace(text, m => self.convert_quoted_text(m, type_, scope))
+    let mut changed = false
+    text = pattern.replace(text, m => {
+      changed = true
+      self.convert_quoted_text(m, type_, scope)
+    })
+    if changed {
+      counts = scan_quote_chars(text)
+    }
   }
   text
 }
@@ -352,11 +485,46 @@ fn intrinsic_attribute(key : String) -> String? {
 ///|
 /// Applies textual replacements (Ruby `sub_replacements`).
 pub fn Node::sub_replacements(_self : Node, text : String) -> String {
-  if !replaceable_text_rx.matches(text) {
+  let mut mask = 0
+  let n = text.length()
+  for i in 0..<n {
+    match text.unsafe_get(i) {
+      '(' => mask = mask | 1
+      '-' => mask = mask | 2
+      '.' => mask = mask | 4
+      '\'' => mask = mask | 8
+      '&' => mask = mask | 16
+      _ => ()
+    }
+  }
+  if mask == 0 {
     return text
   }
+  let has_lparen = (mask & 1) != 0
+  let has_dash = (mask & 2) != 0
+  let has_dot = (mask & 4) != 0
+  let has_apos = (mask & 8) != 0
+  let has_amp = (mask & 16) != 0
   let mut text = text
-  for r in replacements {
+  for i, r in replacements {
+    let needed = match i {
+      0 => has_lparen && text.contains("(C)")
+      1 => has_lparen && text.contains("(R)")
+      2 => has_lparen && text.contains("(TM)")
+      3 | 4 => has_dash && text.contains("--")
+      5 => has_dot && text.contains("...")
+      6 => has_apos && text.contains("`'")
+      7 => has_apos
+      8 => has_amp && has_dash && text.contains("-&gt;")
+      9 => has_amp && text.contains("=&gt;")
+      10 => has_amp && has_dash && text.contains("&lt;-")
+      11 => has_amp && text.contains("&lt;=")
+      12 => has_amp && text.contains("&amp;")
+      _ => true
+    }
+    if !needed {
+      continue
+    }
     let (pattern, replacement, restore) = r
     text = pattern.replace(text, m => do_replacement(m, replacement, restore))
   }
@@ -967,16 +1135,19 @@ fn Node::extract_passthroughs(self : Node, text : String) -> String {
       }
     })
   }
-  let (pass_char1, pass_char2, pass_rx) = if compat_mode {
+  let (_, _, pass_rx) = if compat_mode {
     inline_pass_rx_true
   } else {
     inline_pass_rx_false
   }
-  if text.contains(pass_char1) ||
-    (match pass_char2 {
-      Some(c) => text.contains(c)
-      None => false
-    }) {
+  let may_have_pass = if compat_mode {
+    has_delim_pair(text, "`", 2)
+  } else {
+    has_delim_pair(text, "+", 2) ||
+    text.contains("x-]`") ||
+    text.contains("x-]+")
+  }
+  if may_have_pass {
     text = pass_rx.replace(text, m => {
       let mut preceding = m.at(1)
       let attrlist = match m.group(4) {

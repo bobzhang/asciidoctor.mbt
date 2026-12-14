@@ -358,7 +358,7 @@ pub fn Node::sub_macros(self : Node, text : String) -> String {
       ).convert()
     })
   }
-  if text.contains("@") {
+  if has_email_candidate(text) {
     text = inline_email_rx.replace(text, m => {
       match m.group(1) {
         Some(lead) =>
@@ -412,7 +412,10 @@ pub fn Node::sub_macros(self : Node, text : String) -> String {
       Node::new_inline(self, Anchor, text?=reftext, type_="ref", id~).convert()
     })
   }
-  if (text.contains("&") && text.contains(";&l")) ||
+  if (match text.find("&lt;&lt;") {
+      Some(i) => @rb.index_of(text, "&gt;&gt;", from=i + 9) is Some(_)
+      None => false
+    }) ||
     (found_macroish && text.contains("xref:")) {
     text = inline_xref_macro_rx.replace(text, m => self.convert_xref(m, doc))
   }
@@ -1043,4 +1046,60 @@ fn Node::convert_xref(self : Node, m : @regex.MatchData, doc : Node) -> String {
     target?,
     attributes=attrs,
   ).convert()
+}
+
+///|
+fn is_ascii_alpha(c : UInt16) -> Bool {
+  (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+///|
+fn is_email_local_end(c : UInt16) -> Bool {
+  is_ascii_alpha(c) ||
+  (c >= '0' && c <= '9') ||
+  c == '_' ||
+  c == '-' ||
+  c == '.' ||
+  c == '%' ||
+  c == '+' ||
+  c == ';' || // end of `&amp;`
+  c >= 128
+}
+
+///|
+fn is_email_domain_start(c : UInt16) -> Bool {
+  is_ascii_alpha(c) || (c >= '0' && c <= '9') || c >= 128
+}
+
+///|
+/// Fast `@`-anchored pre-check for `inline_email_rx` so annotations such as
+/// `@Override` / `@pkg` do not launch regex VM scans across the paragraph.
+fn has_email_candidate(text : String) -> Bool {
+  let n = text.length()
+  let mut pos = 0
+  while @rb.index_of(text, "@", from=pos) is Some(at) {
+    if at > 0 &&
+      at + 4 < n &&
+      is_email_local_end(text.unsafe_get(at - 1)) &&
+      is_email_domain_start(text.unsafe_get(at + 1)) {
+      let mut j = at + 2
+      while j < n {
+        let c = text.unsafe_get(j)
+        if c == '.' {
+          if j + 2 < n &&
+            is_ascii_alpha(text.unsafe_get(j + 1)) &&
+            is_ascii_alpha(text.unsafe_get(j + 2)) {
+            return true
+          }
+          j += 1
+        } else if is_email_domain_start(c) || c == '_' || c == '-' {
+          j += 1
+        } else {
+          break
+        }
+      }
+    }
+    pos = at + 1
+  }
+  false
 }
