@@ -74,6 +74,8 @@ priv struct Session {
   /// (the admonition, example, sidebar or quote content), with its base
   /// line height; None outside them
   mut font_scope : (Style, Double)?
+  /// whether `scripts=cjk` is set on the document (`@cjk_line_breaks`)
+  mut cjk_line_breaks : Bool
 }
 
 ///|
@@ -102,6 +104,7 @@ fn Session::new() -> Session {
     registration,
     page_setup: default_page_setup(),
     font_scope: None,
+    cjk_line_breaks: false,
   }
 }
 

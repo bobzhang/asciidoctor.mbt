@@ -130,7 +130,12 @@ fn Converter::ink_heading_text(
   flow.move_down(pad_top)
   flow.indent(pad_left, pad_right, () => {
     flow.typeset(
-      parse_formatted(title, style, normalize=false),
+      parse_formatted(
+        title,
+        style,
+        normalize=false,
+        cjk_breaks=session().cjk_line_breaks,
+      ),
       line_metrics(line_height, face, style.size),
       style,
       align=align.unwrap_or(self.heading_align(level)),
@@ -251,7 +256,12 @@ fn Converter::arrange_heading(
     None => title
   }
   let height = flow.height_of(
-    parse_formatted(title, { ..style, text_transform: None, }, normalize=false),
+    parse_formatted(
+      title,
+      { ..style, text_transform: None, },
+      normalize=false,
+      cjk_breaks=session().cjk_line_breaks,
+    ),
     line_metrics(line_height, face, style.size),
     style,
   )

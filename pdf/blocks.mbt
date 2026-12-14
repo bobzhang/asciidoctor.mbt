@@ -11,6 +11,7 @@ priv struct Frame {
   background : Color?
   border_width : Double
   border_color : Color
+  border_radius : Double
   /// how far the dashed continuation line stays from the sides
   inset : Double
   /// the colour of the dashed line where the block breaks across pages
@@ -73,9 +74,72 @@ fn frame_of(category : String, background? : Color?) -> Frame? {
     background: bg,
     border_width,
     border_color,
+    border_radius: @cmp.maximum(radius, 0.0),
     inset: radius + border_width,
     gap_color,
     shift,
+  })
+}
+
+///|
+/// Prawn's `KAPPA`: cubic Bézier control-point ratio for quarter circles.
+let frame_kappa : Double = 4.0 * ((2.0.sqrt() - 1.0) / 3.0)
+
+///|
+/// A filled/stroked rectangle, with rounded corners when `radius > 0`
+/// (matching Prawn's `rounded_rectangle`).
+fn rounded_rect_item(
+  x : Double,
+  y : Double,
+  w : Double,
+  h : Double,
+  radius : Double,
+  fill? : Color,
+  stroke? : Color,
+  stroke_width~ : Double = 0.0,
+) -> @pagelayout.PageItem {
+  if radius <= 0.0 || w <= 0.0 || h <= 0.0 {
+    return rect_item(x, y, w, h, fill?, stroke?, stroke_width~)
+  }
+  // Clamp radius to half the box's smaller side (unlike Prawn) so thin
+  // split-page slices never produce self-intersecting corners.
+  let r = @cmp.minimum(radius, @cmp.minimum(w / 2.0, h / 2.0))
+  let k = r * frame_kappa
+  let segments : Array[@pagelayout.PathSegment] = [
+    MoveTo(r, 0.0),
+    LineTo(w - r, 0.0),
+    CurveTo(w - r + k, 0.0, w, r - k, w, r),
+    LineTo(w, h - r),
+    CurveTo(w, h - r + k, w - r + k, h, w - r, h),
+    LineTo(r, h),
+    CurveTo(r - k, h, 0.0, h - r + k, 0.0, h - r),
+    LineTo(0.0, r),
+    CurveTo(0.0, r - k, r - k, 0.0, r, 0.0),
+    Close,
+  ]
+  Graphic({
+    x_pt: x,
+    y_pt: y,
+    ops: [
+      Path({
+        segments,
+        fill: fill.map(c => @pagelayout.Paint::Solid(c)),
+        fill_rule: NonZero,
+        stroke: stroke.map(c => @pagelayout.Paint::Solid(c)),
+        stroke_style: {
+          width: if stroke_width == 0.0 {
+            Hairline
+          } else {
+            Width(stroke_width)
+          },
+          cap: ButtCap,
+          join: MiterJoin,
+          miter_limit: 10.0,
+          dash: [],
+          dash_phase: 0.0,
+        },
+      }),
+    ],
   })
 }
 
@@ -94,11 +158,12 @@ fn Frame::items(
   last : Bool,
 ) -> Array[@pagelayout.PageItem] {
   let items = [
-    rect_item(
+    rounded_rect_item(
       left,
       top,
       right - left,
       bottom - top,
+      self.border_radius,
       fill?=self.background,
       stroke?=if self.border_width > 0.0 {
         Some(self.border_color)
@@ -1134,7 +1199,11 @@ fn Converter::ink_footnotes(self : Converter, node : @core.Node) -> Unit {
   if bottom_aligned {
     let mut height = 0.0
     for text in texts {
-      height += flow.height_of(parse_formatted(text, style), metrics, style) +
+      height += flow.height_of(
+          parse_formatted(text, style, cjk_breaks=session().cjk_line_breaks),
+          metrics,
+          style,
+        ) +
         spacing
     }
     if height < flow.cursor() {

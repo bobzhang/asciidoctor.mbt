@@ -242,16 +242,22 @@ fn block_fills(source : String) -> Array[String] raise {
   let flow = new_flow(test_catalog())
   flow.start_new_page()
   Converter::new(doc, flow).convert_block(doc.blocks[0])
-  flow.model.pages
-  .iter()
-  .flat_map(page => page.items.iter())
-  .filter_map(item => {
-    match item {
-      Rect({ fill: Some(c), .. }) => Some(hex6(c))
-      _ => None
+  let fills : Array[String] = []
+  for page in flow.model.pages {
+    for item in page.items {
+      match item {
+        Rect({ fill: Some(c), .. }) => fills.push(hex6(c))
+        Graphic(g) =>
+          for op in g.ops {
+            if op is Path({ fill: Some(Solid(c)), .. }) {
+              fills.push(hex6(c))
+            }
+          }
+        _ => ()
+      }
     }
-  })
-  .collect()
+  }
+  fills
 }
 
 ///|
