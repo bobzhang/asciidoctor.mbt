@@ -15,6 +15,26 @@ let php_keywords : Set[String] = word_set(
 )
 
 ///|
+let php_all_builtins_cache : Ref[Set[String]?] = { val: None, }
+
+///|
+fn php_all_builtins() -> Set[String] {
+  match php_all_builtins_cache.val {
+    Some(s) => s
+    None => {
+      let s : Set[String] = Set([])
+      for entry in php_builtins {
+        for f in entry.1 {
+          s.insert(f)
+        }
+      }
+      php_all_builtins_cache.val = Some(s)
+      s
+    }
+  }
+}
+
+///|
 /// Rouge's `PHP` (lexers/php.rb), a `TemplateLexer`: the text outside
 /// `<?php ... ?>` goes to the parent lexer, HTML (plain text when the HTML
 /// lexer is not ported).
@@ -37,15 +57,20 @@ pub fn php(options : Map[String, String]) -> Lexer {
     Some(name) if script_find(name) is Some(f) => f(lx.options.copy())
     _ => script_lexer_or_text("html", lx.options.copy())
   }
-  let builtins : Set[String] = Set([])
-  if funcnamehighlighting {
+  let builtins : Set[String] = if !funcnamehighlighting {
+    Set([])
+  } else if disabledmodules.is_empty() {
+    php_all_builtins()
+  } else {
+    let s : Set[String] = Set([])
     for entry in php_builtins {
       if !disabledmodules.contains(entry.0) {
         for f in entry.1 {
-          builtins.insert(f)
+          s.insert(f)
         }
       }
     }
+    s
   }
   let id = rx("[\\p{L}_][\\p{L}\\p{N}_]*")
   let ns = rx("(?:\{id}\\\\)+")
