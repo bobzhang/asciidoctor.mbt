@@ -1,6 +1,7 @@
 import {
   "bobzhang/asciidoctor-pdf" @asciidoctor_pdf,
-  "bobzhang/pygments" @py,
+  "bobzhang/pygments/formatters" @py_formatters,
+  "bobzhang/pygments/lexer" @py_lexer,
   "bobzhang/pygments/lexers" @py_lexers,
   "bobzhang/pygments/styles" @py_styles,
 }
