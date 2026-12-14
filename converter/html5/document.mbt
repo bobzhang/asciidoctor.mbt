@@ -118,7 +118,9 @@ fn Html5Converter::convert_document(
         "<link rel=\"stylesheet\" href=\"\{node.normalize_web_path("asciidoctor.css", start?=node.attr("stylesdir"), preserve_uri_target=false)}\"\{slash}>",
       )
     } else {
-      result.push("<style>\n\{@core.primary_stylesheet_data}\n</style>")
+      result.push("<style>")
+      result.push(@core.primary_stylesheet_data)
+      result.push("</style>")
     }
   } else if node.has_attr("stylesheet") {
     if linkcss {
@@ -134,7 +136,9 @@ fn Html5Converter::convert_document(
           label="stylesheet",
         )
         .unwrap_or("")
-      result.push("<style>\n\{data}\n</style>")
+      result.push("<style>")
+      result.push(data)
+      result.push("</style>")
     }
   }
   if node.has_attr("icons", expected="font") {
@@ -191,8 +195,13 @@ fn Html5Converter::convert_document(
         node.has_attr("toc") &&
         node.has_attr("toc-placement", expected="auto") {
         result.push(
-          "<div id=\"toc\" class=\"\{node.attr("toc-class", default="toc").unwrap_or("toc")}\">\n<div id=\"toctitle\">\{a(node, "toc-title")}</div>\n\{self.convert_outline(node).unwrap_or("")}\n</div>",
+          "<div id=\"toc\" class=\"\{node.attr("toc-class", default="toc").unwrap_or("toc")}\">",
         )
+        result.push("<div id=\"toctitle\">\{a(node, "toc-title")}</div>")
+        if !self.append_outline(node, result) {
+          result.push("")
+        }
+        result.push("</div>")
       }
       if node.has_attr("manpurpose") {
         result.push(self.generate_manname_section(node))
@@ -246,17 +255,20 @@ fn Html5Converter::convert_document(
         node.has_attr("toc") &&
         node.has_attr("toc-placement", expected="auto") {
         result.push(
-          "<div id=\"toc\" class=\"\{node.attr("toc-class", default="toc").unwrap_or("toc")}\">\n<div id=\"toctitle\">\{a(node, "toc-title")}</div>\n\{self.convert_outline(node).unwrap_or("")}\n</div>",
+          "<div id=\"toc\" class=\"\{node.attr("toc-class", default="toc").unwrap_or("toc")}\">",
         )
+        result.push("<div id=\"toctitle\">\{a(node, "toc-title")}</div>")
+        if !self.append_outline(node, result) {
+          result.push("")
+        }
+        result.push("</div>")
       }
     }
     result.push("</div>")
   }
-  result.push(
-    ["<div id=\"content\"", max_width_attr, ">\n", node.content(), "\n</div>"].join(
-      "",
-    ),
-  )
+  result.push("<div id=\"content\"\{max_width_attr}>")
+  result.push(node.content())
+  result.push("</div>")
   if node.has_footnotes() && !node.has_attr("nofootnotes") {
     for l in footnotes_html(node, max_width_attr, slash) {
       result.push(l)
@@ -364,9 +376,12 @@ fn Html5Converter::convert_embedded(
   if node.has_sections() && node.has_attr("toc") {
     let toc_p = node.attr("toc-placement")
     if toc_p != Some("macro") && toc_p != Some("preamble") {
-      result.push(
-        "<div id=\"toc\" class=\"toc\">\n<div id=\"toctitle\">\{a(node, "toc-title")}</div>\n\{self.convert_outline(node).unwrap_or("")}\n</div>",
-      )
+      result.push("<div id=\"toc\" class=\"toc\">")
+      result.push("<div id=\"toctitle\">\{a(node, "toc-title")}</div>")
+      if !self.append_outline(node, result) {
+        result.push("")
+      }
+      result.push("</div>")
     }
   }
   result.push(node.content())
@@ -417,14 +432,15 @@ fn section_title_text(node : @core.Node, section : @core.Node) -> String {
 }
 
 ///|
-fn Html5Converter::convert_outline(
+fn Html5Converter::append_outline(
   self : Html5Converter,
   node : @core.Node,
+  out : Array[String],
   toclevels? : Int32,
   sectnumlevels? : Int32,
-) -> String? {
+) -> Bool {
   if !node.has_sections() {
-    return None
+    return false
   }
   let sections = node.sections()
   let parts = node.context == Document && node.is_multipart()
@@ -449,7 +465,7 @@ fn Html5Converter::convert_outline(
         None => 2
       }
   }
-  let result = ["<ul class=\"sectlevel\{sectlevel}\">"]
+  out.push("<ul class=\"sectlevel\{sectlevel}\">")
   for section in sections {
     let slevel = section.level
     let stoclevels = if section.has_attr("toclevels") {
@@ -476,22 +492,32 @@ fn Html5Converter::convert_outline(
       "<li class=\"sectlevel\{slevel}\">"
     }
     let sid = section.id.unwrap_or("")
-    let child = if slevel < stoclevels {
-      self.convert_outline(section, toclevels=stoclevels, sectnumlevels~)
+    let link_idx = out.length()
+    out.push("\{otag}<a href=\"#\{sid}\">\{stitle}</a>")
+    if slevel < stoclevels &&
+      self.append_outline(section, out, toclevels=stoclevels, sectnumlevels~) {
+      out.push("</li>")
     } else {
-      None
-    }
-    match child {
-      Some(child_toc) => {
-        result.push("\{otag}<a href=\"#\{sid}\">\{stitle}</a>")
-        result.push(child_toc)
-        result.push("</li>")
-      }
-      None => result.push("\{otag}<a href=\"#\{sid}\">\{stitle}</a></li>")
+      out[link_idx] = "\{otag}<a href=\"#\{sid}\">\{stitle}</a></li>"
     }
   }
-  result.push("</ul>")
-  Some(result.join("\n"))
+  out.push("</ul>")
+  true
+}
+
+///|
+fn Html5Converter::convert_outline(
+  self : Html5Converter,
+  node : @core.Node,
+  toclevels? : Int32,
+  sectnumlevels? : Int32,
+) -> String? {
+  let out : Array[String] = []
+  if self.append_outline(node, out, toclevels?, sectnumlevels?) {
+    Some(out.join("\n"))
+  } else {
+    None
+  }
 }
 
 ///|
@@ -583,7 +609,13 @@ fn Html5Converter::convert_preamble(
   } else {
     ""
   }
-  "<div id=\"preamble\">\n<div class=\"sectionbody\">\n\{node.content()}\n</div>\{toc}\n</div>"
+  [
+    "<div id=\"preamble\">\n<div class=\"sectionbody\">\n",
+    node.content(),
+    "\n</div>",
+    toc,
+    "\n</div>",
+  ].join("")
 }
 
 ///|

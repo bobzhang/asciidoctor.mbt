@@ -706,67 +706,105 @@ fn Html5Converter::convert_table(
   self : Html5Converter,
   node : @core.Node,
 ) -> String {
-  let result = []
+  let rowcount = node.attributes.get("rowcount").map(v => v.to_i()).unwrap_or(0)
+  let cols = if rowcount > 0 { node.columns() } else { [] }
+  // Pre-size in bytes (~96 UTF-16 code units per cell).
+  let sb = StringBuilder(capacity=512 + rowcount * cols.length() * 192)
   let mut frame = node
     .attr("frame", default="all", fallback_name="table-frame")
     .unwrap_or("all")
   if frame == "topbot" {
     frame = "ends"
   }
-  let classes = [
-    "tableblock",
-    "frame-\{frame}",
-    "grid-\{node.attr("grid", default="all", fallback_name="table-grid").unwrap_or("all")}",
-  ]
-  match node.attr("stripes", fallback_name="table-stripes") {
-    Some(stripes) => classes.push("stripes-\{stripes}")
+  let grid = node
+    .attr("grid", default="all", fallback_name="table-grid")
+    .unwrap_or("all")
+  sb.write_string("<table")
+  match node.id {
+    Some(id) => {
+      sb.write_string(" id=\"")
+      sb.write_string(id)
+      sb.write_char('"')
+    }
     None => ()
   }
-  let mut width_attribute = ""
+  sb.write_string(" class=\"tableblock frame-")
+  sb.write_string(frame)
+  sb.write_string(" grid-")
+  sb.write_string(grid)
+  match node.attr("stripes", fallback_name="table-stripes") {
+    Some(stripes) => {
+      sb.write_string(" stripes-")
+      sb.write_string(stripes)
+    }
+    None => ()
+  }
+  let mut width_val : String? = None
   let autowidth = node.has_option("autowidth")
   if autowidth && !node.has_attr("width") {
-    classes.push("fit-content")
+    sb.write_string(" fit-content")
   } else {
     let tablewidth = node.attributes.get("tablepcwidth")
     if tablewidth == Some(Int(100)) {
-      classes.push("stretch")
+      sb.write_string(" stretch")
     } else {
-      width_attribute = " width=\"\{tablewidth.map(v => v.to_s()).unwrap_or("")}%\""
+      width_val = Some(tablewidth.map(v => v.to_s()).unwrap_or(""))
     }
   }
-  if node.has_attr("float") {
-    classes.push(a(node, "float"))
-  }
-  match node.role() {
-    Some(r) => classes.push(r)
+  match node.attr("float") {
+    Some(fl) => {
+      sb.write_char(' ')
+      sb.write_string(fl)
+    }
     None => ()
   }
-  result.push(
-    "<table\{id_attr(node)} class=\"\{classes.join(" ")}\"\{width_attribute}>",
-  )
-  if node.has_title() {
-    result.push("<caption class=\"title\">\{node.captioned_title()}</caption>")
+  match node.role() {
+    Some(r) => {
+      sb.write_char(' ')
+      sb.write_string(r)
+    }
+    None => ()
   }
-  let rowcount = node.attributes.get("rowcount").map(v => v.to_i()).unwrap_or(0)
+  sb.write_char('"')
+  match width_val {
+    Some(w) => {
+      sb.write_string(" width=\"")
+      sb.write_string(w)
+      sb.write_string("%\"")
+    }
+    None => ()
+  }
+  sb.write_char('>')
+  if node.has_title() {
+    sb.write_string("\n<caption class=\"title\">")
+    sb.write_string(node.captioned_title())
+    sb.write_string("</caption>")
+  }
   if rowcount > 0 {
     let slash = self.void_element_slash
-    result.push("<colgroup>")
+    sb.write_string("\n<colgroup>")
     if autowidth {
-      for _ in node.columns() {
-        result.push("<col\{slash}>")
+      for _ in cols {
+        sb.write_string("\n<col")
+        sb.write_string(slash)
+        sb.write_char('>')
       }
     } else {
-      for col in node.columns() {
-        result.push(
-          if col.has_option("autowidth") {
-            "<col\{slash}>"
-          } else {
-            "<col width=\"\{a(col, "colpcwidth")}%\"\{slash}>"
-          },
-        )
+      for col in cols {
+        if col.has_option("autowidth") {
+          sb.write_string("\n<col")
+          sb.write_string(slash)
+          sb.write_char('>')
+        } else {
+          sb.write_string("\n<col width=\"")
+          sb.write_string(a(col, "colpcwidth"))
+          sb.write_string("%\"")
+          sb.write_string(slash)
+          sb.write_char('>')
+        }
       }
     }
-    result.push("</colgroup>")
+    sb.write_string("\n</colgroup>")
     let rows = node.rows()
     let doc = node.document()
     for tsec in [("head", rows.head), ("body", rows.body), ("foot", rows.foot)] {
@@ -774,25 +812,33 @@ fn Html5Converter::convert_table(
       if section_rows.is_empty() {
         continue
       }
-      result.push("<t\{tsec_name}>")
+      sb.write_string("\n<t")
+      sb.write_string(tsec_name)
+      sb.write_char('>')
       for row in section_rows {
-        result.push("<tr>")
+        sb.write_string("\n<tr>")
         for cell in row {
-          let cell_content = if tsec_name == "head" {
-            cell.text().unwrap_or("")
+          // Evaluate cell content before reading `cellbgcolor` (cells can run `{set:cellbgcolor:...}`).
+          let mut single_text : String? = None
+          let mut paras : Array[String]? = None
+          let mut kind = 0 // 0=head, 1=asciidoc, 2=literal, 3=paras
+          if tsec_name == "head" {
+            single_text = Some(cell.text().unwrap_or(""))
           } else {
             match cell.style {
-              Some("asciidoc") =>
-                "<div class=\"content\">\{cell.inner_document().map(d => d.convert()).unwrap_or("")}</div>"
-              Some("literal") =>
-                "<div class=\"literal\"><pre>\{cell.text().unwrap_or("")}</pre></div>"
+              Some("asciidoc") => {
+                kind = 1
+                single_text = Some(
+                  cell.inner_document().map(d => d.convert()).unwrap_or(""),
+                )
+              }
+              Some("literal") => {
+                kind = 2
+                single_text = Some(cell.text().unwrap_or(""))
+              }
               _ => {
-                let paras = cell.cell_paragraphs()
-                if paras.is_empty() {
-                  ""
-                } else {
-                  "<p class=\"tableblock\">\{paras.join("</p>\n<p class=\"tableblock\">")}</p>"
-                }
+                kind = 3
+                paras = Some(cell.cell_paragraphs())
               }
             }
           }
@@ -802,31 +848,83 @@ fn Html5Converter::convert_table(
           } else {
             "td"
           }
-          let cell_class_attribute = " class=\"tableblock halign-\{a(cell, "halign")} valign-\{a(cell, "valign")}\""
-          let cell_colspan_attribute = match cell.colspan() {
-            Some(c) => " colspan=\"\{c}\""
-            None => ""
+          sb.write_string("\n<")
+          sb.write_string(cell_tag_name)
+          sb.write_string(" class=\"tableblock halign-")
+          sb.write_string(a(cell, "halign"))
+          sb.write_string(" valign-")
+          sb.write_string(a(cell, "valign"))
+          sb.write_char('"')
+          match cell.colspan() {
+            Some(c) => {
+              sb.write_string(" colspan=\"")
+              sb.write_string(c.to_string())
+              sb.write_char('"')
+            }
+            None => ()
           }
-          let cell_rowspan_attribute = match cell.rowspan() {
-            Some(r) => " rowspan=\"\{r}\""
-            None => ""
+          match cell.rowspan() {
+            Some(r) => {
+              sb.write_string(" rowspan=\"")
+              sb.write_string(r.to_string())
+              sb.write_char('"')
+            }
+            None => ()
           }
-          let cell_style_attribute = if doc.has_attr("cellbgcolor") {
-            " style=\"background-color: \{a(doc, "cellbgcolor")};\""
-          } else {
-            ""
+          match doc.attr("cellbgcolor") {
+            Some(bg) => {
+              sb.write_string(" style=\"background-color: ")
+              sb.write_string(bg)
+              sb.write_string(";\"")
+            }
+            None => ()
           }
-          result.push(
-            "<\{cell_tag_name}\{cell_class_attribute}\{cell_colspan_attribute}\{cell_rowspan_attribute}\{cell_style_attribute}>\{cell_content}</\{cell_tag_name}>",
-          )
+          sb.write_char('>')
+          match kind {
+            0 => sb.write_string(single_text.unwrap_or(""))
+            1 => {
+              sb.write_string("<div class=\"content\">")
+              sb.write_string(single_text.unwrap_or(""))
+              sb.write_string("</div>")
+            }
+            2 => {
+              sb.write_string("<div class=\"literal\"><pre>")
+              sb.write_string(single_text.unwrap_or(""))
+              sb.write_string("</pre></div>")
+            }
+            _ =>
+              match paras {
+                Some(ps) => {
+                  for i, p in ps {
+                    sb.write_string(
+                      if i == 0 {
+                        "<p class=\"tableblock\">"
+                      } else {
+                        "</p>\n<p class=\"tableblock\">"
+                      },
+                    )
+                    sb.write_string(p)
+                  }
+                  if !ps.is_empty() {
+                    sb.write_string("</p>")
+                  }
+                }
+                None => ()
+              }
+          }
+          sb.write_string("</")
+          sb.write_string(cell_tag_name)
+          sb.write_char('>')
         }
-        result.push("</tr>")
+        sb.write_string("\n</tr>")
       }
-      result.push("</t\{tsec_name}>")
+      sb.write_string("\n</t")
+      sb.write_string(tsec_name)
+      sb.write_char('>')
     }
   }
-  result.push("</table>")
-  result.join("\n")
+  sb.write_string("\n</table>")
+  sb.to_string()
 }
 
 ///|
