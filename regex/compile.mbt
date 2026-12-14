@@ -459,28 +459,139 @@ fn lead_set(node : Node) -> (FixedArray[Bool], Int32, Int32)? {
 }
 
 ///|
-/// A mandatory literal code unit at a bounded offset from the match start:
-/// (unit, min offset, max offset). Lets the search jump between occurrences.
-fn lead_literal(node : Node) -> (Int32, Int32, Int32)? {
-  let items = match node {
-    Concat(items) => items
-    Group(_, Concat(items)) => items
-    _ => return None
+/// Higher score = rarer code unit in typical prose/code.
+fn unit_rarity(u : Int32) -> Int32 {
+  if u >= 128 {
+    4
+  } else if (u >= 'a' && u <= 'z') || u == ' ' {
+    1
+  } else if (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') {
+    2
+  } else {
+    3
   }
+}
+
+///|
+fn lead_score(needle : String, lo : Int32, hi : Int32) -> Int32 {
+  let n = needle.length()
+  let capped = if n > 8 { 8 } else { n }
+  let mut best_u = 0
+  for i in 0..<n {
+    let r = unit_rarity(needle.unsafe_get(i).to_int())
+    if r > best_u {
+      best_u = r
+    }
+  }
+  let span = hi - lo
+  let span_pen = if span > 16 { 16 } else { span }
+  capped * 16 + best_u * 4 - span_pen
+}
+
+///|
+/// Best mandatory literal substring at a bounded offset from match start:
+/// (needle, min offset, max offset). Unwraps Concat/Group/Atomic and mandatory
+/// Repeat(Char(_), min, _, _) prefixes in a single linear pass so the search
+/// can jump between occurrences via vectorized `StringView::find`.
+fn lead_literal(node : Node) -> (String, Int32, Int32)? {
+  let mut best : (String, Int32, Int32)? = None
+  let mut best_score = -1000
+  let mut run = StringBuilder()
+  let mut run_len = 0
+  let mut run_lo = 0
+  let mut run_hi = 0
   let mut lo = 0
   let mut hi = 0
-  for it in items {
-    match it {
-      Char(cp) if cp < 0x10000 => return Some((cp, lo, hi))
-      _ => {
-        let (a, b) = width(it)
-        if b < 0 {
-          return None
-        }
-        lo += a
-        hi += b
+  fn flush() -> Unit {
+    if run_len > 0 {
+      let s = run.to_string()
+      run = StringBuilder()
+      run_len = 0
+      let sc = lead_score(s, run_lo, run_hi)
+      if sc > best_score {
+        best_score = sc
+        best = Some((s, run_lo, run_hi))
       }
     }
   }
-  None
+
+  fn walk(n : Node) -> Bool {
+    match n {
+      Char(cp) => {
+        if cp >= 0xD800 && cp <= 0xDFFF {
+          flush()
+          lo += 1
+          hi += 1
+          return true
+        }
+        if run_len == 0 {
+          run_lo = lo
+          run_hi = hi
+        }
+        run.write_char(Int32::unsafe_to_char(cp))
+        let w = if cp >= 0x10000 { 2 } else { 1 }
+        run_len += w
+        lo += w
+        hi += w
+        true
+      }
+      Concat(items) => {
+        for it in items {
+          if !walk(it) {
+            return false
+          }
+        }
+        true
+      }
+      Group(_, inner) | Atomic(inner) => walk(inner)
+      Empty => true
+      Assert(_) | Look(_, _, _) | Keep => {
+        flush()
+        true
+      }
+      Repeat(Char(cp), min, max, _) if min > 0 &&
+        !(cp >= 0xD800 && cp <= 0xDFFF) => {
+        let cap = if min > 8 { 8 } else { min }
+        let w = if cp >= 0x10000 { 2 } else { 1 }
+        if run_len == 0 {
+          run_lo = lo
+          run_hi = hi
+        }
+        let ch = Int32::unsafe_to_char(cp)
+        for _ in 0..<cap {
+          run.write_char(ch)
+        }
+        run_len += cap * w
+        if max == min && min <= 8 {
+          lo += min * w
+          hi += min * w
+          true
+        } else {
+          flush()
+          if max < 0 {
+            false
+          } else {
+            lo += min * w
+            hi += max * w
+            true
+          }
+        }
+      }
+      _ => {
+        flush()
+        let (a, b) = width(n)
+        if b < 0 {
+          false
+        } else {
+          lo += a
+          hi += b
+          true
+        }
+      }
+    }
+  }
+
+  walk(node) |> ignore
+  flush()
+  best
 }

@@ -21,7 +21,7 @@ pub struct Regex {
   priv anchor : Anchor
   priv first : FirstSet?
   priv required : FixedArray[Int32]
-  priv lead : (Int32, Int32, Int32)?
+  priv lead : (String, Int32, Int32)?
   priv lead_units : (FixedArray[Bool], Int32, Int32)? // when `lead` is None
   priv step_limit : Int32
   // idle matchers, reused by later search operations (see `acquire`)
@@ -154,7 +154,22 @@ fn compile_with(
     i += 1
   }
   let (first, is_nullable) = first_info(node)
-  let lead = lead_literal(node)
+  let anchor = leading_anchor(node)
+  let lead = if anchor == NoAnchor { lead_literal(node) } else { None }
+  let req = required_units(node)
+  let filtered_req = match lead {
+    Some((needle, _, _)) =>
+      req.filter(u => {
+        for i in 0..<needle.length() {
+          if needle.unsafe_get(i).to_int() == u {
+            return false
+          }
+        }
+        true
+      })
+    None => req
+  }
+  filtered_req.sort_by((a, b) => unit_rarity(b) - unit_rarity(a))
   {
     source: pattern,
     prog: FixedArray::from_array(c.prog),
@@ -163,15 +178,15 @@ fn compile_with(
     ncaps,
     nregs: c.nregs,
     names,
-    anchor: leading_anchor(node),
+    anchor,
     first: if is_nullable {
       None
     } else {
       first
     },
-    required: FixedArray::from_array(required_units(node)),
+    required: FixedArray::from_array(filtered_req),
     lead,
-    lead_units: if lead is None {
+    lead_units: if anchor == NoAnchor && lead is None {
       lead_set(node)
     } else {
       None
@@ -346,15 +361,41 @@ fn Regex::try_at(
 /// before it and lookbehind cannot look before it; without copying the
 /// rest of the text. Offsets stay those of `s`. Raises `RegexTimeout` when
 /// the step budget runs out.
+
+///|
+/// Whether a match can start at `pos` of `s` (bounds, surrogate boundary, and
+/// first-unit prefilter).
+fn Regex::can_start_at(self : Regex, s : String, pos : Int32) -> Bool {
+  let len = s.length()
+  if pos < 0 || pos > len {
+    return false
+  }
+  match self.first {
+    Some(first) => {
+      if pos == len {
+        return false
+      }
+      let c = s.unsafe_get(pos).to_int()
+      if c < 128 {
+        first.ascii.unsafe_get(c)
+      } else {
+        first.non_ascii && !splits_pair(s, pos)
+      }
+    }
+    None => !splits_pair(s, pos)
+  }
+}
+
+///|
 pub fn Regex::try_scan_at(
   self : Regex,
   s : String,
   pos : Int32,
 ) -> MatchData? raise RegexTimeout {
-  if pos < 0 || pos > s.length() || splits_pair(s, pos) {
+  if !self.can_start_at(s, pos) {
     return None
   }
-  let vm = self.acquire(s)
+  let vm = self.acquire(s, use_req=false)
   vm.base = pos
   vm.search_start = pos
   let m = self.try_at(vm, pos) catch {
@@ -374,10 +415,10 @@ pub fn Regex::try_match_at(
   s : String,
   pos : Int32,
 ) -> MatchData? raise RegexTimeout {
-  if pos < 0 || pos > s.length() || splits_pair(s, pos) {
+  if (self.anchor == TextStart && pos != 0) || !self.can_start_at(s, pos) {
     return None
   }
-  let vm = self.acquire(s)
+  let vm = self.acquire(s, use_req=false)
   vm.search_start = pos
   let m = self.try_at(vm, pos) catch {
     RegexTimeout(pattern~, limit~) => {
@@ -401,9 +442,9 @@ pub fn Regex::match_at(self : Regex, s : String, pos : Int32) -> MatchData? {
 ///|
 /// Whether a match can start at `pos` according to the first-unit prefilter.
 fn FirstSet::admits(self : FirstSet, s : String, pos : Int32) -> Bool {
-  let c = s[pos].to_int()
+  let c = s.unsafe_get(pos).to_int()
   if c < 128 {
-    self.ascii[c]
+    self.ascii.unsafe_get(c)
   } else {
     self.non_ascii && !splits_pair(s, pos)
   }
@@ -439,6 +480,21 @@ fn find_unit(s : String, from : Int32, u : Int32) -> Int32 {
 }
 
 ///|
+/// Offset of the first occurrence of `needle` at or after `from`, or
+/// `s.length()` if there is none. Uses the core library's vectorized search
+/// for both ASCII, non-ASCII, and multi-unit literals.
+fn find_str(s : String, from : Int32, needle : String) -> Int32 {
+  let len = s.length()
+  if from >= len || from + needle.length() > len {
+    return len
+  }
+  match raw_view(s, from, len).find(needle) {
+    Some(i) => from + i
+    None => len
+  }
+}
+
+///|
 /// Finds the first match starting at a code point boundary at or after `start`.
 fn Regex::find_with(
   self : Regex,
@@ -470,14 +526,25 @@ fn Regex::find_with(
     }
   }
   match self.anchor {
-    TextStart => return if start == 0 { self.try_at(vm, 0) } else { None }
+    TextStart =>
+      return if start == 0 && self.can_start_at(s, 0) {
+        self.try_at(vm, 0)
+      } else {
+        None
+      }
     LineStart => {
       let mut pos = start
       while pos <= len {
-        if pos == 0 || s[pos - 1] == '\n' {
-          match self.try_at(vm, pos) {
-            Some(m) => return Some(m)
-            None => ()
+        if pos == 0 || s.unsafe_get(pos - 1) == '\n' {
+          let possible = match self.first {
+            Some(first) => pos < len && first.admits(s, pos)
+            None => true
+          }
+          if possible {
+            match self.try_at(vm, pos) {
+              Some(m) => return Some(m)
+              None => ()
+            }
           }
         }
         // advance to next line start
@@ -489,12 +556,11 @@ fn Regex::find_with(
   }
   let mut pos = start
   match self.lead {
-    Some((unit, min_off, max_off)) => {
-      // jump from one occurrence of the literal to the next; only starts
-      // within [q - max_off, q - min_off] can place the literal at q. The
-      // literal is a BMP non-surrogate, so `q` is always a boundary.
+    Some((needle, min_off, max_off)) => {
+      // jump from one occurrence of the literal substring to the next; only
+      // starts within [q - max_off, q - min_off] can place the literal at q.
       while true {
-        let q = find_unit(s, pos + min_off, unit)
+        let q = find_str(s, pos + min_off, needle)
         if q >= len {
           return None
         }
@@ -595,6 +661,9 @@ pub fn Regex::try_find(
   start~ : Int32 = 0,
 ) -> MatchData? raise RegexTimeout {
   if start < 0 || start > s.length() {
+    return None
+  }
+  if self.anchor == TextStart && (start != 0 || !self.can_start_at(s, 0)) {
     return None
   }
   let vm = self.acquire(s)

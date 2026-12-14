@@ -64,7 +64,7 @@ fn Vm::new(re : Regex) -> Vm {
 ///|
 /// Prepares the matcher for a new search operation over `input`, leaving it in
 /// the same state as a freshly allocated one.
-fn Vm::reset(self : Vm, re : Regex, input : String) -> Unit {
+fn Vm::reset(self : Vm, re : Regex, input : String, use_req : Bool) -> Unit {
   let len = input.length()
   let limit = re.step_limit_for(len)
   self.input = input
@@ -76,7 +76,7 @@ fn Vm::reset(self : Vm, re : Regex, input : String) -> Unit {
   self.fuel = limit
   self.limit = limit
   self.timed_out = false
-  if self.req_from.length() > 0 {
+  if use_req && self.req_from.length() > 0 {
     self.req_from.fill(-1)
   }
 }
@@ -85,12 +85,12 @@ fn Vm::reset(self : Vm, re : Regex, input : String) -> Unit {
 /// Takes a matcher for one search operation over `input`. Matchers are pooled
 /// per regex; a nested operation on the same regex (e.g. from a `replace`
 /// callback) simply takes another one.
-fn Regex::acquire(self : Regex, input : String) -> Vm {
+fn Regex::acquire(self : Regex, input : String, use_req~ : Bool = true) -> Vm {
   let vm = match self.pool.pop() {
     Some(vm) => vm
     None => Vm::new(self)
   }
-  vm.reset(self, input)
+  vm.reset(self, input, use_req)
   vm
 }
 
@@ -394,13 +394,19 @@ fn Vm::run(self : Vm, pc0 : Int32, pos0 : Int32, target : Int32) -> Int32 {
         }
       AnyChar(dotall) =>
         if pos < len {
-          let cp = self.cp_at(pos)
-          let w = cp_width_of(cp)
-          if !dotall && cp == '\n' {
+          let c = input.unsafe_get(pos).to_int()
+          if !dotall && c == '\n' {
             ok = false
+          } else if c < 0xD800 || c > 0xDBFF {
+            pc += 1
+            pos += 1
+          } else if pos + 1 < len {
+            let d = input.unsafe_get(pos + 1).to_int()
+            pc += 1
+            pos += if d >= 0xDC00 && d <= 0xDFFF { 2 } else { 1 }
           } else {
             pc += 1
-            pos += w
+            pos += 1
           }
         } else {
           ok = false
@@ -408,8 +414,9 @@ fn Vm::run(self : Vm, pc0 : Int32, pos0 : Int32, target : Int32) -> Int32 {
       Set(ci) =>
         if pos < len {
           let c = input.unsafe_get(pos).to_int()
+          let cls = self.classes.unsafe_get(ci)
           if c < 128 {
-            if self.classes[ci].ascii[c] {
+            if cls.ascii.unsafe_get(c) {
               pc += 1
               pos += 1
             } else {
@@ -417,10 +424,9 @@ fn Vm::run(self : Vm, pc0 : Int32, pos0 : Int32, target : Int32) -> Int32 {
             }
           } else {
             let cp = self.cp_at(pos)
-            let w = cp_width_of(cp)
-            if self.classes[ci].contains(cp) {
+            if cls.contains_slow(cp) {
               pc += 1
-              pos += w
+              pos += cp_width_of(cp)
             } else {
               ok = false
             }
@@ -442,20 +448,113 @@ fn Vm::run(self : Vm, pc0 : Int32, pos0 : Int32, target : Int32) -> Int32 {
         if greedy {
           // `Split(pc + 1, pc + 3)` per iteration: one step each, the last
           // one after the body has failed
-          let inst = prog.unsafe_get(pc + 1)
           let mut p = pos
-          while true {
-            self.fuel -= 1
-            if self.fuel < 0 {
-              self.timed_out = true
-              self.sp = base
-              return -1
+          let mut fuel = self.fuel
+          match prog.unsafe_get(pc + 1) {
+            Unit(u) => {
+              let end = if len - p < fuel { len } else { p + fuel }
+              while p < end && input.unsafe_get(p).to_int() == u {
+                p += 1
+              }
+              fuel -= p - pos + 1
+              if fuel < 0 {
+                self.fuel = -1
+                self.timed_out = true
+                self.sp = base
+                return -1
+              }
+              self.fuel = fuel
             }
-            let q = self.step1(inst, p)
-            if q < 0 {
-              break
+            Set(ci) => {
+              let cls = self.classes.unsafe_get(ci)
+              let ascii = cls.ascii
+              while true {
+                let end = if len - p < fuel { len } else { p + fuel }
+                let start = p
+                while p < end {
+                  let c = input.unsafe_get(p).to_int()
+                  if c < 128 && ascii.unsafe_get(c) {
+                    p += 1
+                  } else {
+                    break
+                  }
+                }
+                fuel -= p - start
+                if fuel <= 0 {
+                  self.fuel = -1
+                  self.timed_out = true
+                  self.sp = base
+                  return -1
+                }
+                if p >= len {
+                  fuel -= 1
+                  break
+                }
+                let c = input.unsafe_get(p).to_int()
+                if c < 128 {
+                  fuel -= 1
+                  break
+                }
+                fuel -= 1
+                let cp = self.cp_at(p)
+                if cls.contains_slow(cp) {
+                  p += cp_width_of(cp)
+                } else {
+                  break
+                }
+              }
+              self.fuel = fuel
             }
-            p = q
+            AnyChar(dotall) => {
+              while true {
+                let end = if len - p < fuel { len } else { p + fuel }
+                let start = p
+                if dotall {
+                  while p < end {
+                    let c = input.unsafe_get(p).to_int()
+                    if c < 0xD800 || c > 0xDBFF {
+                      p += 1
+                    } else {
+                      break
+                    }
+                  }
+                } else {
+                  while p < end {
+                    let c = input.unsafe_get(p).to_int()
+                    if c != '\n' && (c < 0xD800 || c > 0xDBFF) {
+                      p += 1
+                    } else {
+                      break
+                    }
+                  }
+                }
+                fuel -= p - start
+                if fuel <= 0 {
+                  self.fuel = -1
+                  self.timed_out = true
+                  self.sp = base
+                  return -1
+                }
+                if p >= len {
+                  fuel -= 1
+                  break
+                }
+                let c = input.unsafe_get(p).to_int()
+                if !dotall && c == '\n' {
+                  fuel -= 1
+                  break
+                }
+                fuel -= 1
+                if p + 1 < len {
+                  let d = input.unsafe_get(p + 1).to_int()
+                  p += if d >= 0xDC00 && d <= 0xDFFF { 2 } else { 1 }
+                } else {
+                  p += 1
+                }
+              }
+              self.fuel = fuel
+            }
+            _ => abort("Star body is not a one-character instruction")
           }
           // the pending alternatives: every earlier iteration boundary
           if p > pos {
