@@ -145,29 +145,32 @@ pub fn squeeze(s : String, chars~ : String = "") -> String {
   }
   if chars.length() == 1 {
     let target = chars.unsafe_get(0)
-    let mut i = 1
-    while i < n && !(s.unsafe_get(i) == target && s.unsafe_get(i - 1) == target) {
-      i += 1
-    }
-    if i >= n {
-      return s
-    }
-    let sb = StringBuilder(capacity=2 * n)
-    let mut last = 0
-    while i < n {
-      if s.unsafe_get(i) == target && s.unsafe_get(i - 1) == target {
-        sb.write_substring(s, last, i - last)
-        i += 1
-        while i < n && s.unsafe_get(i) == target {
-          i += 1
-        }
-        last = i
-      } else {
+    if target < 0xD800 || target > 0xDFFF {
+      let mut i = 1
+      while i < n &&
+            !(s.unsafe_get(i) == target && s.unsafe_get(i - 1) == target) {
         i += 1
       }
+      if i >= n {
+        return s
+      }
+      let sb = StringBuilder(capacity=2 * n)
+      let mut last = 0
+      while i < n {
+        if s.unsafe_get(i) == target && s.unsafe_get(i - 1) == target {
+          sb.write_substring(s, last, i - last)
+          i += 1
+          while i < n && s.unsafe_get(i) == target {
+            i += 1
+          }
+          last = i
+        } else {
+          i += 1
+        }
+      }
+      sb.write_substring(s, last, n - last)
+      return sb.to_string()
     }
-    sb.write_substring(s, last, n - last)
-    return sb.to_string()
   }
   let mut prev : Char? = None
   let mut has_dup = false
@@ -202,24 +205,26 @@ pub fn delete_chars(s : String, chars : String) -> String {
   }
   if chars.length() == 1 {
     let target = chars.unsafe_get(0)
-    let mut i = 0
-    while i < n && s.unsafe_get(i) != target {
-      i += 1
-    }
-    if i == n {
-      return s
-    }
-    let sb = StringBuilder(capacity=2 * n)
-    let mut last = 0
-    while i < n {
-      if s.unsafe_get(i) == target {
-        sb.write_substring(s, last, i - last)
-        last = i + 1
+    if target < 0xD800 || target > 0xDFFF {
+      let mut i = 0
+      while i < n && s.unsafe_get(i) != target {
+        i += 1
       }
-      i += 1
+      if i == n {
+        return s
+      }
+      let sb = StringBuilder(capacity=2 * n)
+      let mut last = 0
+      while i < n {
+        if s.unsafe_get(i) == target {
+          sb.write_substring(s, last, i - last)
+          last = i + 1
+        }
+        i += 1
+      }
+      sb.write_substring(s, last, n - last)
+      return sb.to_string()
     }
-    sb.write_substring(s, last, n - last)
-    return sb.to_string()
   }
   let mut found = false
   for c in s {

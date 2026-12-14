@@ -708,8 +708,16 @@ fn Html5Converter::convert_table(
 ) -> String {
   let rowcount = node.attributes.get("rowcount").map(v => v.to_i()).unwrap_or(0)
   let cols = if rowcount > 0 { node.columns() } else { [] }
-  // Pre-size in bytes (~96 UTF-16 code units per cell).
-  let sb = StringBuilder(capacity=512 + rowcount * cols.length() * 192)
+  // Pre-size in bytes (~96 UTF-16 code units per cell), clamped to avoid overflow.
+  let cap_i64 = 512L + rowcount.to_int64() * cols.length().to_int64() * 192L
+  let cap = if cap_i64 > 1_048_576L {
+    1_048_576
+  } else if cap_i64 < 512L {
+    512
+  } else {
+    cap_i64.to_int()
+  }
+  let sb = StringBuilder(capacity=cap)
   let mut frame = node
     .attr("frame", default="all", fallback_name="table-frame")
     .unwrap_or("all")

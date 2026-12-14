@@ -492,13 +492,14 @@ fn Html5Converter::append_outline(
       "<li class=\"sectlevel\{slevel}\">"
     }
     let sid = section.id.unwrap_or("")
-    let link_idx = out.length()
-    out.push("\{otag}<a href=\"#\{sid}\">\{stitle}</a>")
-    if slevel < stoclevels &&
-      self.append_outline(section, out, toclevels=stoclevels, sectnumlevels~) {
+    if slevel < stoclevels && section.has_sections() {
+      out.push("\{otag}<a href=\"#\{sid}\">\{stitle}</a>")
+      ignore(
+        self.append_outline(section, out, toclevels=stoclevels, sectnumlevels~),
+      )
       out.push("</li>")
     } else {
-      out[link_idx] = "\{otag}<a href=\"#\{sid}\">\{stitle}</a></li>"
+      out.push("\{otag}<a href=\"#\{sid}\">\{stitle}</a></li>")
     }
   }
   out.push("</ul>")
