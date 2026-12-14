@@ -147,3 +147,44 @@ test "lead unit sets only skip starts that cannot match" {
   let q = compile_with(patterns[0], "m", 0, true)
   assert_true(q.lead_units is Some(_))
 }
+
+///|
+test "multi-char and supplementary lead literals match plain search" {
+  let patterns = [
+    "a{3,}b", ".aa", ".😀b", "😀b", "\\\\?(&)amp;([a-z]+)", "(?:https?|ftp)(://)\\S+",
+    "(?:x|yz)?[ab]cd", "(?>foo)bar", "\\K(?:--)(.+)",
+  ]
+  let lead_surr = "😀".unsafe_substring(start=0, end=1)
+  let inputs = [
+    "",
+    "aaaab",
+    "aab aaab aaaaab",
+    "😀aa",
+    "x😀aa😀b",
+    "😀a😀b",
+    lead_surr + "😀b",
+    "&amp;lt \\&amp;gt",
+    "see https://example.com and ftp://a",
+    "xacd ybcd yzbcd",
+    "foobar",
+    "a--b --c",
+  ]
+  for p in patterns {
+    let re = compile_with(p, "m", 0, true) catch {
+      RegexError(message~, ..) => fail("/\{p}/: \{message}")
+    }
+    assert_true(re.lead is Some(_))
+    let plain = { ..re, lead: None, lead_units: None, pool: [], }
+    for input in inputs {
+      for start in 0..<=input.length() {
+        let a = loop_probe(re, input, start)
+        let b = loop_probe(plain, input, start)
+        let a = a[:a.find(" steps=").unwrap_or(a.length())].to_owned()
+        let b = b[:b.find(" steps=").unwrap_or(b.length())].to_owned()
+        if a != b {
+          fail("/\{p}/ on \{input.escape()} from \{start}: \{a} vs \{b}")
+        }
+      }
+    }
+  }
+}
