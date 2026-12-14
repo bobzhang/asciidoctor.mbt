@@ -214,6 +214,62 @@ fn caption_below(category : String) -> Bool {
 }
 
 ///|
+/// Ink pre-typeset lines (used by `convert_code` so `source_wrap` and
+/// `typeset_lines` run once outside `arrange_block`, and `dry_run` can stop
+/// as soon as `should_stop_dry_run()` fires).
+fn Converter::ink_pretypeset_lines(
+  self : Converter,
+  lines : Array[Line],
+  metrics : LineMetrics,
+  base_face : Face,
+  size : Double,
+  bottom_gutter : Double,
+) -> Unit {
+  let flow = self.flow
+  flow.last_line = None
+  let mut index = 0
+  while index < lines.length() {
+    if self.should_stop_dry_run() {
+      return
+    }
+    let fresh = flow.at_page_top()
+    flow.y += metrics.padding_top
+    let box_top = flow.y
+    let available = flow.cursor()
+    let mut baseline = 0.0
+    let mut depth = 0.0
+    let mut placed = 0
+    while index < lines.length() {
+      let line = lines[index]
+      let (a, d, h) = line_extent(line, base_face, size, false)
+      let next = if placed == 0 { a } else { baseline + h + metrics.leading }
+      let gutter = if index == lines.length() - 1 { bottom_gutter } else { 0.0 }
+      if next + d + gutter > available + 0.0001 && !(fresh && placed == 0) {
+        break
+      }
+      baseline = next
+      depth = d
+      flow.ink_line(line, flow.left, box_top + baseline)
+      flow.last_line = Some((line, flow.page, box_top + baseline))
+      flow.last_line_first = index == 0
+      placed += 1
+      index += 1
+      if self.should_stop_dry_run() {
+        flow.y = box_top + baseline + depth + metrics.padding_bottom
+        return
+      }
+    }
+    if placed > 0 {
+      flow.y = box_top + baseline + depth
+    }
+    if index < lines.length() {
+      flow.advance_page()
+    }
+  }
+  flow.y += metrics.padding_bottom
+}
+
+///|
 /// asciidoctor-pdf's `convert_code` (listing, literal and source blocks,
 /// without syntax highlighting): the content in the `code` font, in the
 /// code padding, over the code frame; a stem block's text is shown as it
@@ -283,6 +339,29 @@ fn Converter::convert_code(
   } else {
     (fragments, style)
   }
+  let inner_width = flow.width() - pad_left - pad_right
+  let fragments = if chunks.source_wrap {
+    match source_wrap(fragments, flow.text(), inner_width) {
+      Some(wrapped) => wrapped
+      None => {
+        // a line that cannot fit fails the conversion, as Prawn's
+        // CannotFit does in Ruby
+        if !flow.scratch {
+          session().failure = Some("Prawn::Errors::CannotFit")
+        }
+        fragments
+      }
+    }
+  } else {
+    fragments
+  }
+  let empty_highlighted = chunks.highlighted && fragments.is_empty()
+  let lines = if empty_highlighted {
+    []
+  } else {
+    typeset_lines(fragments, flow.text(), inner_width, Left)
+  }
+  let code_face = flow.font(style)
   let below = caption_below("code")
   // arrange_block: the caption and the background are tared, so the block
   // starts on the next page when not even its first line (with the room
@@ -299,39 +378,34 @@ fn Converter::convert_code(
     let (left, right) = (flow.left, flow.right)
     flow.move_down(pad_top)
     flow.indent(pad_left, pad_right, fn() {
-      let fragments = if chunks.source_wrap {
-        match source_wrap(fragments, flow.text(), flow.width()) {
-          Some(wrapped) => wrapped
-          None => {
-            // a line that cannot fit fails the conversion, as Prawn's
-            // CannotFit does in Ruby
-            session().failure = Some("Prawn::Errors::CannotFit")
-            fragments
-          }
-        }
-      } else {
-        fragments
-      }
-      if chunks.highlighted && fragments.is_empty() {
+      if empty_highlighted {
         // no text (an empty block a highlighter left without fragments):
         // Prawn prints no line, only the bottom padding of the line
         // metrics follows
         flow.y += metrics.padding_bottom
       } else {
-        flow.typeset(fragments, metrics, style, bottom_gutter=pad_bottom)
+        c.ink_pretypeset_lines(
+          lines,
+          metrics,
+          code_face,
+          style.size,
+          pad_bottom,
+        )
       }
     })
     flow.pad_bottom(pad_bottom)
-    let frame = match chunks.background {
-      Some(bg) => frame_of("code", background=Some(bg))
-      None => frame_of("code")
-    }
-    match frame {
-      Some(frame) =>
-        flow.underlay(start, fn(top, bottom, first, last) {
-          frame.items(left, right, top, bottom, first, last)
-        })
-      None => ()
+    if !flow.scratch {
+      let frame = match chunks.background {
+        Some(bg) => frame_of("code", background=Some(bg))
+        None => frame_of("code")
+      }
+      match frame {
+        Some(frame) =>
+          flow.underlay(start, fn(top, bottom, first, last) {
+            frame.items(left, right, top, bottom, first, last)
+          })
+        None => ()
+      }
     }
   })
   if node.has_title() && below {
@@ -577,118 +651,125 @@ fn Converter::convert_admonition(self : Converter, node : @core.Node) -> Unit {
       })
       flow.pad_bottom(pad_bottom)
     })
-    let frame = frame_of("admonition")
-    flow.underlay(start, fn(top, bottom, first, last) {
-      let items = match frame {
-        Some(frame) => frame.items(left, right, top, bottom, first, last)
-        None => []
-      }
-      match rule_color {
-        Some(color) if rule_width > 0.0 =>
-          items.push(vrule(rule_x, top, bottom, rule_width, color))
-        _ => ()
-      }
-      match icon {
-        Some((set, glyph, color, icon_size)) if first => {
-          // the icon, no taller than the label box, centred in it: moved
-          // down by half the room it leaves, then set as Prawn's `text`
-          // (the first baseline an ascender below the top), across the
-          // column (`fit_icon_to_bounds`, `icon`)
-          let height = bottom - top
-          let size = @cmp.minimum(height, icon_size)
-          let offset = if valign == "middle" {
-            @cmp.maximum((height - size) * 0.5, 0.0)
-          } else {
-            0.0
-          }
-          let style = {
-            ..text_style(family=set, size~, color~),
-            font_set: true,
-          }
-          let lines = typeset_lines(
-            [{ text: glyph, style, anchor: None, }],
-            flow.text(),
-            label_width,
-            label_align,
-          )
-          let face = flow.font(style)
-          if lines.length() > 0 {
-            items.append(
-              flow.line_items(
-                lines[0],
-                box_left,
-                top + offset + face.ascender_pt(size),
-              ),
-            )
-          }
+    if !flow.scratch {
+      let frame = frame_of("admonition")
+      flow.underlay(start, fn(top, bottom, first, last) {
+        let items = match frame {
+          Some(frame) => frame.items(left, right, top, bottom, first, last)
+          None => []
         }
-        _ if first &&
-          (match icon_image {
-            Some(img) => {
-              // the image in the label box, as wide as the label column
-              // (a raster image no wider than its natural size), no taller
-              // than the box
-              let height = bottom - top
-              let img = match image_info(img.data) {
-                Some((px_w, px_h, _)) if !img.svg => {
-                  let mut w = @cmp.minimum(px_w.to_double() * 0.75, label_width)
-                  let h = w * px_h.to_double() / px_w.to_double()
-                  if h > height {
-                    w = w * height / h
-                  }
-                  { ..img, width: Some(w), }
-                }
-                _ => { ..img, width: Some(label_width), height: Some(height), }
-              }
-              let img = {
-                ..img,
-                position: match label_align {
-                  Center => "center"
-                  Right => "right"
-                  _ => "left"
-                },
-                vposition: if valign == "middle" {
-                  "center"
-                } else {
-                  valign
-                },
-              }
-              match c.box_image_items(img, box_left, top, label_width, height) {
-                Some((drawn, _, _)) => {
-                  items.append(drawn)
-                  true
-                }
-                None => false
-              }
-            }
-            None => false
-          }) => ()
-        _ =>
-          if first && label_lines.length() > 0 {
-            // the label is centred vertically on the part of the block on
-            // its first page, and across its column
-            // (`height_of_typeset_text label, line_height: 1`: the line gap
-            // above the text, then its ascender and descender)
-            let a = label_face.ascender_pt(label_style.size)
-            let d = label_face.descender_pt(label_style.size)
-            let gap = label_face.line_gap_pt(label_style.size)
-            let centring = if valign == "middle" {
-              @cmp.maximum((bottom - top - (gap + a + d)) / 2.0, 0.0)
+        match rule_color {
+          Some(color) if rule_width > 0.0 =>
+            items.push(vrule(rule_x, top, bottom, rule_width, color))
+          _ => ()
+        }
+        match icon {
+          Some((set, glyph, color, icon_size)) if first => {
+            // the icon, no taller than the label box, centred in it: moved
+            // down by half the room it leaves, then set as Prawn's `text`
+            // (the first baseline an ascender below the top), across the
+            // column (`fit_icon_to_bounds`, `icon`)
+            let height = bottom - top
+            let size = @cmp.minimum(height, icon_size)
+            let offset = if valign == "middle" {
+              @cmp.maximum((height - size) * 0.5, 0.0)
             } else {
               0.0
             }
-            let offset = centring + gap
-            let x = match label_align {
-              Center =>
-                box_left + (label_width - label_lines[0].fit_width) / 2.0
-              Right => box_left + label_width - label_lines[0].fit_width
-              _ => box_left
+            let style = {
+              ..text_style(family=set, size~, color~),
+              font_set: true,
             }
-            items.append(flow.line_items(label_lines[0], x, top + offset + a))
+            let lines = typeset_lines(
+              [{ text: glyph, style, anchor: None, }],
+              flow.text(),
+              label_width,
+              label_align,
+            )
+            let face = flow.font(style)
+            if lines.length() > 0 {
+              items.append(
+                flow.line_items(
+                  lines[0],
+                  box_left,
+                  top + offset + face.ascender_pt(size),
+                ),
+              )
+            }
           }
-      }
-      items
-    })
+          _ if first &&
+            (match icon_image {
+              Some(img) => {
+                // the image in the label box, as wide as the label column
+                // (a raster image no wider than its natural size), no taller
+                // than the box
+                let height = bottom - top
+                let img = match image_info(img.data) {
+                  Some((px_w, px_h, _)) if !img.svg => {
+                    let mut w = @cmp.minimum(
+                      px_w.to_double() * 0.75,
+                      label_width,
+                    )
+                    let h = w * px_h.to_double() / px_w.to_double()
+                    if h > height {
+                      w = w * height / h
+                    }
+                    { ..img, width: Some(w), }
+                  }
+                  _ =>
+                    { ..img, width: Some(label_width), height: Some(height), }
+                }
+                let img = {
+                  ..img,
+                  position: match label_align {
+                    Center => "center"
+                    Right => "right"
+                    _ => "left"
+                  },
+                  vposition: if valign == "middle" {
+                    "center"
+                  } else {
+                    valign
+                  },
+                }
+                match
+                  c.box_image_items(img, box_left, top, label_width, height) {
+                  Some((drawn, _, _)) => {
+                    items.append(drawn)
+                    true
+                  }
+                  None => false
+                }
+              }
+              None => false
+            }) => ()
+          _ =>
+            if first && label_lines.length() > 0 {
+              // the label is centred vertically on the part of the block on
+              // its first page, and across its column
+              // (`height_of_typeset_text label, line_height: 1`: the line gap
+              // above the text, then its ascender and descender)
+              let a = label_face.ascender_pt(label_style.size)
+              let d = label_face.descender_pt(label_style.size)
+              let gap = label_face.line_gap_pt(label_style.size)
+              let centring = if valign == "middle" {
+                @cmp.maximum((bottom - top - (gap + a + d)) / 2.0, 0.0)
+              } else {
+                0.0
+              }
+              let offset = centring + gap
+              let x = match label_align {
+                Center =>
+                  box_left + (label_width - label_lines[0].fit_width) / 2.0
+                Right => box_left + label_width - label_lines[0].fit_width
+                _ => box_left
+              }
+              items.append(flow.line_items(label_lines[0], x, top + offset + a))
+            }
+        }
+        items
+      })
+    }
   })
   self.block_margin_bottom(node)
 }
@@ -970,12 +1051,14 @@ fn Converter::framed_block(
       c.pop_gutter()
     })
     flow.pad_bottom(pad_bottom)
-    match frame_of(category) {
-      Some(frame) =>
-        flow.underlay(start, fn(top, bottom, first, last) {
-          frame.items(left, right, top, bottom, first, last)
-        })
-      None => ()
+    if !flow.scratch {
+      match frame_of(category) {
+        Some(frame) =>
+          flow.underlay(start, fn(top, bottom, first, last) {
+            frame.items(left, right, top, bottom, first, last)
+          })
+        None => ()
+      }
     }
   })
   if below && node.has_title() {
@@ -1076,19 +1159,21 @@ fn Converter::convert_quote(self : Converter, node : @core.Node) -> Unit {
       }
     })
     flow.pad_bottom(pad_bottom)
-    let frame = if left_width is None { frame_of(category) } else { None }
-    flow.underlay(start, fn(top, bottom, first, last) {
-      let items = match frame {
-        Some(frame) => frame.items(left, right, top, bottom, first, last)
-        None => []
-      }
-      match (left_width, border_color) {
-        (Some(w), Some(color)) =>
-          items.push(vrule(left + w / 2.0, top, bottom, w, color))
-        _ => ()
-      }
-      items
-    })
+    if !flow.scratch {
+      let frame = if left_width is None { frame_of(category) } else { None }
+      flow.underlay(start, fn(top, bottom, first, last) {
+        let items = match frame {
+          Some(frame) => frame.items(left, right, top, bottom, first, last)
+          None => []
+        }
+        match (left_width, border_color) {
+          (Some(w), Some(color)) =>
+            items.push(vrule(left + w / 2.0, top, bottom, w, color))
+          _ => ()
+        }
+        items
+      })
+    }
   })
   self.block_margin_bottom(node)
 }

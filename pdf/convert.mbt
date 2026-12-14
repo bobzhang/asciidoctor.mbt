@@ -4,6 +4,16 @@
 // methods and its default theme.
 
 ///|
+/// Early-exit condition for `Converter::dry_run`: callers only care whether
+/// content fits on page 0 (`PastFirstPage`) or whether anything is inked on
+/// the first page before a page break (`FirstInkOrBreak`).
+priv enum DryRunStop {
+  Never
+  FirstInkOrBreak
+  PastFirstPage
+}
+
+///|
 priv struct Converter {
   doc : @core.Node
   flow : Flow
@@ -42,6 +52,17 @@ priv struct Converter {
   /// `dest_top` of the outline's title and the `FitH` open action take
   /// (`page_height`)
   mut end_page_h : Double
+  /// early-stop predicate during `dry_run`
+  mut dry_run_stop : DryRunStop
+}
+
+///|
+fn Converter::should_stop_dry_run(self : Converter) -> Bool {
+  match self.dry_run_stop {
+    Never => false
+    FirstInkOrBreak => self.flow.inked || self.flow.first_break_empty is Some(_)
+    PastFirstPage => self.flow.model.pages.length() > 1
+  }
 }
 
 ///|
@@ -62,6 +83,7 @@ fn Converter::new(doc : @core.Node, flow : Flow) -> Converter {
     pinned: false,
     ppbook: false,
     end_page_h: page_height(),
+    dry_run_stop: Never,
   }
 }
 
@@ -77,6 +99,7 @@ fn Converter::dry_run(
   right : Double,
   start_y? : Double,
   bottom? : Double,
+  stop~ : DryRunStop = Never,
   body : (Converter) -> Unit,
 ) -> Flow {
   let flow = new_flow(self.flow.catalog, scratch=true)
@@ -94,6 +117,7 @@ fn Converter::dry_run(
   let scratch = Converter::new(self.doc, flow)
   scratch.gutters.append(self.gutters)
   scratch.text_align = self.text_align
+  scratch.dry_run_stop = stop
   // the outermost dry run restores the document's attributes, and so its
   // counters (a footnote's number), when it ends (`push_scratch`)
   let saved_attributes = if session().scratch == 0 {
@@ -181,9 +205,18 @@ fn Converter::arrange_block_at(
   moved~ : () -> Unit = () => (),
   body : (Converter) -> Unit,
 ) -> Unit {
+  if self.should_stop_dry_run() {
+    return
+  }
   let flow = self.flow
   if !flow.at_page_top() && keep_together {
-    let scratch = self.dry_run(flow.left, flow.right, bottom=flow.bottom, body)
+    let scratch = self.dry_run(
+      flow.left,
+      flow.right,
+      bottom=flow.bottom,
+      stop=PastFirstPage,
+      body,
+    )
     if scratch.model.pages.length() == 1 {
       if scratch.y - scratch.page_top > flow.cursor() {
         flow.advance_page()
@@ -198,6 +231,7 @@ fn Converter::arrange_block_at(
       flow.right,
       start_y=flow.y,
       bottom=flow.bottom,
+      stop=FirstInkOrBreak,
       body,
     )
     if scratch.first_break_empty == Some(true) {
@@ -675,8 +709,14 @@ fn sanitize(text : String) -> String {
 
 ///|
 fn Converter::traverse(self : Converter, node : @core.Node) -> Unit {
+  if self.should_stop_dry_run() {
+    return
+  }
   if node.has_blocks() {
     for block in node.blocks {
+      if self.should_stop_dry_run() {
+        return
+      }
       self.convert_block(block)
     }
   } else if node.content_model != Compound {
@@ -695,6 +735,9 @@ fn Converter::traverse(self : Converter, node : @core.Node) -> Unit {
 
 ///|
 fn Converter::convert_block(self : Converter, node : @core.Node) -> Unit {
+  if self.should_stop_dry_run() {
+    return
+  }
   // the attribute entries in the body take effect as the block before
   // which they stand is converted (AbstractBlock#convert); after parsing,
   // the document's attributes are those of its header

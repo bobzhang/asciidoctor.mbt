@@ -5,54 +5,202 @@
 // and the `role_<name>_*` keys for the roles of an element's `class`.
 
 ///|
-/// Apply the font settings of a theme category to `style`: its font
-/// family, size (points or relative), colour, style (`font_style`, and
-/// `text_decoration` where the category has one), background (with its
-/// `border_offset`) and text transform. `family` is the family key, when
-/// not `<category>_font_family`.
-fn apply_text_category(
-  style : Style,
+/// Pre-resolved theme settings for an inline category (`codespan`, `kbd`,
+/// `button`, `menu`, `mark`, `link`) or themed `role_<name>`.
+priv struct CategoryStyle {
+  font_color : Color?
+  font_family : String?
+  font_size : @theme.Value
+  font_style : String?
+  text_decoration : String?
+  background_color : Color?
+  border_offset : Double?
+  text_transform : String?
+  has_style_or_dec : Bool
+}
+
+///|
+/// Pointer-keyed per-theme cache of base font settings, inline category styles,
+/// and themed roles. Automatically invalidated via `physical_equal` whenever
+/// `current_theme.val` changes.
+priv struct ThemeCache {
+  theme : @theme.Theme
+  base_font_family : String
+  base_font_size : Double
+  base_font_color : Color
+  base_font_style : (Bool, Bool)
+  base_line_height : Double
+  base_text_style : Style
+  big_ratio : Double
+  small_ratio : Double
+  codespan : CategoryStyle
+  kbd : CategoryStyle
+  button : CategoryStyle
+  menu : CategoryStyle
+  mark : CategoryStyle
+  link : CategoryStyle
+  roles : Map[String, CategoryStyle]
+}
+
+///|
+let theme_cache_ref : Ref[ThemeCache?] = { val: None, }
+
+///|
+fn load_category_style(
+  theme : @theme.Theme,
   category : String,
   family_key? : String,
   decoration~ : Bool = false,
   background~ : Bool = true,
-) -> Style {
-  let mut s = style
-  match t_color(category + "_font_color") {
-    Some(color) => s = { ..s, color, }
-    None => ()
-  }
-  let family = t_str(family_key.unwrap_or(category + "_font_family"))
-  match family {
-    Some(family) => s = { ..s, family, font_set: true, }
-    None => ()
-  }
-  match resolve_font_size(tv(category + "_font_size"), s.size) {
-    Some(size) => s = { ..s, size, }
-    None => ()
-  }
-  let font_style = t_str(category + "_font_style")
-  let text_decoration = if decoration {
-    t_str(category + "_text_decoration")
+  always_border_offset~ : Bool = false,
+) -> CategoryStyle {
+  let bg = if background {
+    value_color(theme[category + "_background_color"])
   } else {
     None
   }
-  s = apply_text_styles(s, category, font_style, text_decoration)
-  if background {
-    let bg = t_color(category + "_background_color")
-    let border = t_num(category + "_border_width").unwrap_or(0.0) > 0.0
-    match bg {
-      Some(color) => s = { ..s, background: Some(color), }
-      None => ()
+  let has_border = background &&
+    value_num(theme[category + "_border_width"]).unwrap_or(0.0) > 0.0
+  let border_offset = if always_border_offset || bg is Some(_) || has_border {
+    value_num(theme[category + "_border_offset"])
+  } else {
+    None
+  }
+  let font_style = value_str(theme[category + "_font_style"])
+  let text_decoration = if decoration {
+    value_str(theme[category + "_text_decoration"])
+  } else {
+    None
+  }
+  {
+    font_color: value_color(theme[category + "_font_color"]),
+    font_family: value_str(
+      theme[family_key.unwrap_or(category + "_font_family")],
+    ),
+    font_size: theme[category + "_font_size"],
+    font_style,
+    text_decoration,
+    background_color: bg,
+    border_offset,
+    text_transform: value_str(theme[category + "_text_transform"]),
+    has_style_or_dec: theme.has(category + "_font_style") ||
+    theme.has(category + "_text_decoration"),
+  }
+}
+
+///|
+fn build_theme_cache(theme : @theme.Theme) -> ThemeCache {
+  let family = value_str(theme["base_font_family"]).unwrap_or("Helvetica")
+  let size = value_num(theme["base_font_size"]).unwrap_or(12.0)
+  let color = value_color(theme["base_font_color"]).unwrap_or(rgb_hex(0))
+  let (doc_bold, doc_italic) = font_style_of(
+    value_str(theme["base_font_style"]).unwrap_or("normal"),
+  )
+  let base_lh = value_num(theme["base_line_height"]).unwrap_or(1.0)
+  let base_text_style = text_style(
+    family~,
+    size~,
+    doc_bold~,
+    doc_italic~,
+    color~,
+  )
+  let rel = (which : String, fallback : Double) => {
+    match value_num(theme["base_font_size_" + which]) {
+      Some(sz) => (sz / size * 100000.0).round() / 100000.0
+      None => fallback
     }
-    if bg is Some(_) || border {
-      match t_num(category + "_border_offset") {
-        Some(offset) => s = { ..s, border_offset: offset, }
-        None => ()
+  }
+  let roles : Map[String, CategoryStyle] = Map([])
+  for key in theme.keys() {
+    if key.has_prefix("role_") {
+      let rest = key[5:]
+      match rest.find("_") {
+        Some(i) if i > 0 => {
+          let role = rest[:i].to_owned()
+          if !roles.contains(role) &&
+            role_properties.contains(rest[i + 1:].to_owned()) {
+            roles[role] = load_category_style(
+              theme,
+              "role_" + role,
+              decoration=true,
+              always_border_offset=true,
+            )
+          }
+        }
+        _ => ()
       }
     }
   }
-  match t_str(category + "_text_transform") {
+  let kbd_family = if theme.has("kbd_font_family") {
+    "kbd_font_family"
+  } else {
+    "codespan_font_family"
+  }
+  {
+    theme,
+    base_font_family: family,
+    base_font_size: size,
+    base_font_color: color,
+    base_font_style: (doc_bold, doc_italic),
+    base_line_height: base_lh,
+    base_text_style,
+    big_ratio: rel("large", 1.1667),
+    small_ratio: rel("small", 0.8333),
+    codespan: load_category_style(theme, "codespan"),
+    kbd: load_category_style(theme, "kbd", family_key=kbd_family),
+    button: load_category_style(theme, "button"),
+    menu: load_category_style(theme, "menu", background=false),
+    mark: load_category_style(theme, "mark"),
+    link: load_category_style(theme, "link", decoration=true),
+    roles,
+  }
+}
+
+///|
+fn theme_cache() -> ThemeCache {
+  let theme = current_theme.val
+  match theme_cache_ref.val {
+    Some(c) if physical_equal(c.theme, theme) => c
+    _ => {
+      let c = build_theme_cache(theme)
+      theme_cache_ref.val = Some(c)
+      c
+    }
+  }
+}
+
+///|
+fn apply_cached_category(
+  style : Style,
+  setting : String,
+  cat : CategoryStyle,
+  check_style_flag~ : Bool = false,
+) -> Style {
+  let mut s = style
+  match cat.font_color {
+    Some(color) => s = { ..s, color, }
+    None => ()
+  }
+  match cat.font_family {
+    Some(family) => s = { ..s, family, font_set: true, }
+    None => ()
+  }
+  match resolve_font_size(cat.font_size, s.size) {
+    Some(size) => s = { ..s, size, }
+    None => ()
+  }
+  if !check_style_flag || cat.has_style_or_dec {
+    s = apply_text_styles(s, setting, cat.font_style, cat.text_decoration)
+  }
+  match cat.background_color {
+    Some(color) => s = { ..s, background: Some(color), }
+    None => ()
+  }
+  match cat.border_offset {
+    Some(offset) => s = { ..s, border_offset: offset, }
+    None => ()
+  }
+  match cat.text_transform {
     Some("none") => s = { ..s, text_transform: None, }
     Some(transform) => s = { ..s, text_transform: Some(transform), }
     None => ()
@@ -103,6 +251,7 @@ fn apply_text_styles(
 /// built-in `underline`, `line-through`, `big` and `small`; and `wj`, a
 /// word joiner.
 fn apply_roles(style : Style, classes : String) -> Style {
+  let cache = theme_cache()
   let mut s = style
   for role in classes.split(" ") {
     let role = role.to_owned()
@@ -112,33 +261,20 @@ fn apply_roles(style : Style, classes : String) -> Style {
     if role == "wj" {
       s = { ..s, wj: true, }
     }
-    let themed = !role.contains("_") && role_has_settings(role)
-    if themed {
-      s = apply_role_settings(s, role)
-    } else {
-      match role {
-        "underline" => s = { ..s, underline: true, }
-        "line-through" => s = { ..s, strike: true, }
-        "big" => s = { ..s, size: s.size * relative_size("large", 1.1667), }
-        "small" => s = { ..s, size: s.size * relative_size("small", 0.8333), }
-        _ => ()
-      }
+    match cache.roles.get(role) {
+      Some(cat) =>
+        s = apply_cached_category(s, "role_" + role, cat, check_style_flag=true)
+      None =>
+        match role {
+          "underline" => s = { ..s, underline: true, }
+          "line-through" => s = { ..s, strike: true, }
+          "big" => s = { ..s, size: s.size * cache.big_ratio, }
+          "small" => s = { ..s, size: s.size * cache.small_ratio, }
+          _ => ()
+        }
     }
   }
   s
-}
-
-///|
-/// `base_font_size_<which>` relative to the base font size, to five
-/// decimals, else `fallback` (the `big` and `small` roles' default sizes).
-fn relative_size(which : String, fallback : Double) -> Double {
-  match t_num("base_font_size_" + which) {
-    Some(size) => {
-      let ratio = size / base_font_size()
-      (ratio * 100000.0).round() / 100000.0
-    }
-    None => fallback
-  }
 }
 
 ///|
@@ -149,53 +285,6 @@ let role_properties : Array[String] = [
   "font_color", "font_family", "font_size", "text_decoration_color", "text_decoration_width",
   "text_transform", "font_style", "text_decoration",
 ]
-
-///|
-fn role_has_settings(role : String) -> Bool {
-  role_properties.iter().any(p => current_theme.val.has("role_\{role}_\{p}"))
-}
-
-///|
-/// A role's `role_<name>_*` settings.
-fn apply_role_settings(style : Style, role : String) -> Style {
-  let key = "role_" + role
-  let mut s = style
-  match t_color(key + "_font_color") {
-    Some(color) => s = { ..s, color, }
-    None => ()
-  }
-  match t_str(key + "_font_family") {
-    Some(family) => s = { ..s, family, font_set: true, }
-    None => ()
-  }
-  match resolve_font_size(tv(key + "_font_size"), s.size) {
-    Some(size) => s = { ..s, size, }
-    None => ()
-  }
-  if current_theme.val.has(key + "_font_style") ||
-    current_theme.val.has(key + "_text_decoration") {
-    s = apply_text_styles(
-      s,
-      key,
-      t_str(key + "_font_style"),
-      t_str(key + "_text_decoration"),
-    )
-  }
-  match t_color(key + "_background_color") {
-    Some(color) => s = { ..s, background: Some(color), }
-    None => ()
-  }
-  match t_num(key + "_border_offset") {
-    Some(offset) => s = { ..s, border_offset: offset, }
-    None => ()
-  }
-  match t_str(key + "_text_transform") {
-    Some("none") => s = { ..s, text_transform: None, }
-    Some(transform) => s = { ..s, text_transform: Some(transform), }
-    None => ()
-  }
-  s
-}
 
 ///|
 /// asciidoctor-pdf's `TextTransformer#transform_text`: `uppercase`,
@@ -347,20 +436,11 @@ fn tag_style(tag : String, attrs : Map[String, String], style : Style) -> Style 
   match tag {
     "strong" | "b" => { ..style, bold: true, }
     "em" | "i" => { ..style, italic: true, }
-    "code" => apply_text_category(style, "codespan")
-    "kbd" =>
-      apply_text_category(
-        style,
-        "kbd",
-        family_key=if current_theme.val.has("kbd_font_family") {
-          "kbd_font_family"
-        } else {
-          "codespan_font_family"
-        },
-      )
-    "button" => apply_text_category(style, "button")
-    "menu" => apply_text_category(style, "menu", background=false)
-    "mark" => apply_text_category(style, "mark")
+    "code" => apply_cached_category(style, "codespan", theme_cache().codespan)
+    "kbd" => apply_cached_category(style, "kbd", theme_cache().kbd)
+    "button" => apply_cached_category(style, "button", theme_cache().button)
+    "menu" => apply_cached_category(style, "menu", theme_cache().menu)
+    "mark" => apply_cached_category(style, "mark", theme_cache().mark)
     "sup" => { ..style, size: style.size * 0.583, script: 1, }
     "sub" => { ..style, size: style.size * 0.583, script: -1, }
     "u" => { ..style, underline: true, }
@@ -368,18 +448,18 @@ fn tag_style(tag : String, attrs : Map[String, String], style : Style) -> Style 
     "a" =>
       match attrs.get("href") {
         Some(href) =>
-          apply_text_category(
+          apply_cached_category(
             { ..style, link: Some(Uri(href)), },
             "link",
-            decoration=true,
+            theme_cache().link,
           )
         None =>
           match attrs.get("anchor") {
             Some(anchor) =>
-              apply_text_category(
+              apply_cached_category(
                 { ..style, link: Some(Named(pdf_anchor_name(anchor))), },
                 "link",
-                decoration=true,
+                theme_cache().link,
               )
             None => style
           }
