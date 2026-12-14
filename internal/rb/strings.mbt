@@ -41,7 +41,22 @@ pub fn rstrip(s : String) -> String {
 ///|
 /// Ruby `String#strip`.
 pub fn strip(s : String) -> String {
-  rstrip(lstrip(s))
+  let n = s.length()
+  let mut i = 0
+  while i < n && is_space(s.unsafe_get(i)) {
+    i += 1
+  }
+  let mut j = n
+  while j > i && (is_space(s.unsafe_get(j - 1)) || s.unsafe_get(j - 1) == 0) {
+    j -= 1
+  }
+  if i == 0 && j == n {
+    s
+  } else if i == j {
+    ""
+  } else {
+    s.unsafe_substring(start=i, end=j)
+  }
 }
 
 ///|
@@ -124,41 +139,110 @@ pub fn take(s : String, n : Int32) -> String {
 /// Ruby `String#squeeze(chars)`: collapses runs of the same character that
 /// appears in `chars` (all characters when `chars` is empty).
 pub fn squeeze(s : String, chars~ : String = "") -> String {
-  let sb = StringBuilder()
+  let n = s.length()
+  if n < 2 {
+    return s
+  }
+  if chars.length() == 1 {
+    let target = chars.unsafe_get(0)
+    if target < 0xD800 || target > 0xDFFF {
+      let mut i = 1
+      while i < n &&
+            !(s.unsafe_get(i) == target && s.unsafe_get(i - 1) == target) {
+        i += 1
+      }
+      if i >= n {
+        return s
+      }
+      let sb = StringBuilder(capacity=2 * n)
+      let mut last = 0
+      while i < n {
+        if s.unsafe_get(i) == target && s.unsafe_get(i - 1) == target {
+          sb.write_substring(s, last, i - last)
+          i += 1
+          while i < n && s.unsafe_get(i) == target {
+            i += 1
+          }
+          last = i
+        } else {
+          i += 1
+        }
+      }
+      sb.write_substring(s, last, n - last)
+      return sb.to_string()
+    }
+  }
   let mut prev : Char? = None
-  let mut changed = false
+  let mut has_dup = false
   for c in s {
     if prev is Some(p) && p == c && (chars == "" || chars.contains_char(c)) {
-      changed = true
+      has_dup = true
+      break
+    }
+    prev = Some(c)
+  }
+  if !has_dup {
+    return s
+  }
+  let sb = StringBuilder(capacity=2 * n)
+  let mut prev2 : Char? = None
+  for c in s {
+    if prev2 is Some(p) && p == c && (chars == "" || chars.contains_char(c)) {
       continue
     }
     sb.write_char(c)
-    prev = Some(c)
+    prev2 = Some(c)
   }
-  if changed {
-    sb.to_string()
-  } else {
-    s
-  }
+  sb.to_string()
 }
 
 ///|
 /// Ruby `String#delete(chars)` for a plain set of characters (no ranges).
 pub fn delete_chars(s : String, chars : String) -> String {
-  let sb = StringBuilder()
-  let mut changed = false
+  let n = s.length()
+  if n == 0 || chars == "" {
+    return s
+  }
+  if chars.length() == 1 {
+    let target = chars.unsafe_get(0)
+    if target < 0xD800 || target > 0xDFFF {
+      let mut i = 0
+      while i < n && s.unsafe_get(i) != target {
+        i += 1
+      }
+      if i == n {
+        return s
+      }
+      let sb = StringBuilder(capacity=2 * n)
+      let mut last = 0
+      while i < n {
+        if s.unsafe_get(i) == target {
+          sb.write_substring(s, last, i - last)
+          last = i + 1
+        }
+        i += 1
+      }
+      sb.write_substring(s, last, n - last)
+      return sb.to_string()
+    }
+  }
+  let mut found = false
   for c in s {
     if chars.contains_char(c) {
-      changed = true
-    } else {
+      found = true
+      break
+    }
+  }
+  if !found {
+    return s
+  }
+  let sb = StringBuilder(capacity=2 * n)
+  for c in s {
+    if !chars.contains_char(c) {
       sb.write_char(c)
     }
   }
-  if changed {
-    sb.to_string()
-  } else {
-    s
-  }
+  sb.to_string()
 }
 
 ///|
@@ -206,10 +290,9 @@ pub fn split_ws(s : String) -> Array[String] {
 }
 
 ///|
-/// Whether `needle` occurs in `s` at offset `i` (`i + needle.length()` must
-/// not exceed `s.length()`).
-fn matches_at(s : String, i : Int32, needle : String) -> Bool {
-  for j in 0..<needle.length() {
+/// Whether `needle[1:]` occurs in `s` at offset `i + 1`.
+fn matches_tail_at(s : String, i : Int32, needle : String) -> Bool {
+  for j in 1..<needle.length() {
     if s.unsafe_get(i + j) != needle.unsafe_get(j) {
       return false
     }
@@ -228,39 +311,109 @@ pub fn split(s : String, sep : String, limit~ : Int32 = 0) -> Array[String] {
     return out
   }
   if sep == "" {
-    // one field per character; a non-zero limit keeps the (empty) remainder
-    // after the last character, and a positive one stops splitting early
     let mut i = 0
     while i < n {
       if limit > 0 && out.length() == limit - 1 {
         break
       }
-      let w = if s[i].is_leading_surrogate() && i + 1 < n { 2 } else { 1 }
+      let w = if s.unsafe_get(i).is_leading_surrogate() && i + 1 < n {
+        2
+      } else {
+        1
+      }
       out.push(s.unsafe_substring(start=i, end=i + w))
       i += w
     }
     if limit != 0 {
-      out.push(s.unsafe_substring(start=i, end=n))
+      out.push(
+        if i == 0 {
+          s
+        } else if i == n {
+          ""
+        } else {
+          s.unsafe_substring(start=i, end=n)
+        },
+      )
     }
+    return out
+  }
+  if limit == 1 {
+    out.push(s)
     return out
   }
   let m = sep.length()
   let first = sep.unsafe_get(0)
   let mut start = 0
   let mut i = 0
-  while i + m <= n {
-    if limit > 0 && out.length() == limit - 1 {
-      break
-    }
-    if s.unsafe_get(i) == first && matches_at(s, i, sep) {
-      out.push(s.unsafe_substring(start~, end=i))
-      i += m
-      start = i
+  if m == 1 {
+    if limit <= 0 {
+      while i < n {
+        if s.unsafe_get(i) == first {
+          out.push(
+            if i == start {
+              ""
+            } else {
+              s.unsafe_substring(start~, end=i)
+            },
+          )
+          i += 1
+          start = i
+        } else {
+          i += 1
+        }
+      }
     } else {
-      i += 1
+      let max_splits = limit - 1
+      while i < n {
+        if s.unsafe_get(i) == first {
+          out.push(
+            if i == start {
+              ""
+            } else {
+              s.unsafe_substring(start~, end=i)
+            },
+          )
+          i += 1
+          start = i
+          if out.length() == max_splits {
+            break
+          }
+        } else {
+          i += 1
+        }
+      }
+    }
+  } else {
+    let end_i = n - m
+    let max_splits = limit - 1
+    while i <= end_i {
+      if s.unsafe_get(i) == first && matches_tail_at(s, i, sep) {
+        out.push(
+          if i == start {
+            ""
+          } else {
+            s.unsafe_substring(start~, end=i)
+          },
+        )
+        i += m
+        start = i
+        if limit > 0 && out.length() == max_splits {
+          break
+        }
+      } else {
+        i += 1
+      }
     }
   }
-  out.push(s.unsafe_substring(start~, end=n))
+  out.push(
+    if start == 0 {
+      s
+    } else if start == n {
+      ""
+    } else {
+      s.unsafe_substring(start~, end=n)
+    },
+  )
   if limit == 0 {
     while out.length() > 0 && out[out.length() - 1] == "" {
       out.pop() |> ignore
@@ -465,21 +618,39 @@ pub fn downcase(s : String) -> String {
     return s
   }
   let sb = StringBuilder(capacity=2 * n)
-  for c in s {
-    let cp = c.to_int()
-    if cp < 128 {
+  if i > 0 {
+    sb.write_substring(s, 0, i)
+  }
+  while i < n {
+    let u = s.unsafe_get(i).to_int()
+    if u < 128 {
       sb.write_char(
-        if cp >= 'A' && cp <= 'Z' {
-          (cp + 32).unsafe_to_char()
+        if u >= 'A' && u <= 'Z' {
+          (u + 32).unsafe_to_char()
         } else {
-          c
+          u.unsafe_to_char()
         },
       )
-    } else {
-      match lookup_case(lower_keys, lower_vals, cp) {
-        Some(m) => sb.write_string(m)
-        None => sb.write_char(c)
+      i += 1
+    } else if u >= 0xD800 && u <= 0xDBFF && i + 1 < n {
+      let lo = s.unsafe_get(i + 1).to_int()
+      if lo >= 0xDC00 && lo <= 0xDFFF {
+        let cp = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00)
+        match lookup_case(lower_keys, lower_vals, cp) {
+          Some(m) => sb.write_string(m)
+          None => sb.write_substring(s, i, 2)
+        }
+        i += 2
+      } else {
+        sb.write_substring(s, i, 1)
+        i += 1
       }
+    } else {
+      match lookup_case(lower_keys, lower_vals, u) {
+        Some(m) => sb.write_string(m)
+        None => sb.write_substring(s, i, 1)
+      }
+      i += 1
     }
   }
   sb.to_string()
@@ -488,22 +659,52 @@ pub fn downcase(s : String) -> String {
 ///|
 /// Ruby `String#upcase` (full Unicode mapping).
 pub fn upcase(s : String) -> String {
-  let sb = StringBuilder(capacity=s.length())
-  for c in s {
-    let cp = c.to_int()
-    if cp < 128 {
+  let n = s.length()
+  let mut i = 0
+  while i < n {
+    let c = s.unsafe_get(i)
+    if c >= 128 || (c >= 'a' && c <= 'z') {
+      break
+    }
+    i += 1
+  }
+  if i == n {
+    return s
+  }
+  let sb = StringBuilder(capacity=2 * n)
+  if i > 0 {
+    sb.write_substring(s, 0, i)
+  }
+  while i < n {
+    let u = s.unsafe_get(i).to_int()
+    if u < 128 {
       sb.write_char(
-        if cp >= 'a' && cp <= 'z' {
-          (cp - 32).unsafe_to_char()
+        if u >= 'a' && u <= 'z' {
+          (u - 32).unsafe_to_char()
         } else {
-          c
+          u.unsafe_to_char()
         },
       )
-    } else {
-      match lookup_case(upper_keys, upper_vals, cp) {
-        Some(m) => sb.write_string(m)
-        None => sb.write_char(c)
+      i += 1
+    } else if u >= 0xD800 && u <= 0xDBFF && i + 1 < n {
+      let lo = s.unsafe_get(i + 1).to_int()
+      if lo >= 0xDC00 && lo <= 0xDFFF {
+        let cp = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00)
+        match lookup_case(upper_keys, upper_vals, cp) {
+          Some(m) => sb.write_string(m)
+          None => sb.write_substring(s, i, 2)
+        }
+        i += 2
+      } else {
+        sb.write_substring(s, i, 1)
+        i += 1
       }
+    } else {
+      match lookup_case(upper_keys, upper_vals, u) {
+        Some(m) => sb.write_string(m)
+        None => sb.write_substring(s, i, 1)
+      }
+      i += 1
     }
   }
   sb.to_string()
