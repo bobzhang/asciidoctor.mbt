@@ -355,14 +355,6 @@ fn Regex::try_at(
 }
 
 ///|
-/// Matches only at `pos`, as if the text began there: what Ruby's
-/// `StringScanner#scan` sees (without `fixed_anchor`), `s[pos:]` as the
-/// whole string, so `\A` and `^` match at `pos`, `\b` sees no character
-/// before it and lookbehind cannot look before it; without copying the
-/// rest of the text. Offsets stay those of `s`. Raises `RegexTimeout` when
-/// the step budget runs out.
-
-///|
 /// Whether a match can start at `pos` of `s` (bounds, surrogate boundary, and
 /// first-unit prefilter).
 fn Regex::can_start_at(self : Regex, s : String, pos : Int32) -> Bool {
@@ -371,22 +363,18 @@ fn Regex::can_start_at(self : Regex, s : String, pos : Int32) -> Bool {
     return false
   }
   match self.first {
-    Some(first) => {
-      if pos == len {
-        return false
-      }
-      let c = s.unsafe_get(pos).to_int()
-      if c < 128 {
-        first.ascii.unsafe_get(c)
-      } else {
-        first.non_ascii && !splits_pair(s, pos)
-      }
-    }
+    Some(first) => pos < len && first.admits(s, pos)
     None => !splits_pair(s, pos)
   }
 }
 
 ///|
+/// Matches only at `pos`, as if the text began there: what Ruby's
+/// `StringScanner#scan` sees (without `fixed_anchor`), `s[pos:]` as the
+/// whole string, so `\A` and `^` match at `pos`, `\b` sees no character
+/// before it and lookbehind cannot look before it; without copying the
+/// rest of the text. Offsets stay those of `s`. Raises `RegexTimeout` when
+/// the step budget runs out.
 pub fn Regex::try_scan_at(
   self : Regex,
   s : String,

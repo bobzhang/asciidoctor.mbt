@@ -62,8 +62,9 @@ fn Vm::new(re : Regex) -> Vm {
 }
 
 ///|
-/// Prepares the matcher for a new search operation over `input`, leaving it in
-/// the same state as a freshly allocated one.
+/// Prepares the matcher for a new search operation over `input`. When `use_req`
+/// is `false` (for anchored single-position callers `try_scan_at`/`try_match_at`
+/// that never invoke `find_with`), `req_from` is left untouched.
 fn Vm::reset(self : Vm, re : Regex, input : String, use_req : Bool) -> Unit {
   let len = input.length()
   let limit = re.step_limit_for(len)
