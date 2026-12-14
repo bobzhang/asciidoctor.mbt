@@ -752,7 +752,11 @@ fn Converter::convert_horizontal_dlist(
   for entry in node.dlist_items {
     for term in entry.terms {
       let lines = typeset_lines(
-        parse_formatted(term.text().unwrap_or(""), term_style),
+        parse_formatted(
+          term.text().unwrap_or(""),
+          term_style,
+          cjk_breaks=session().cjk_line_breaks,
+        ),
         flow.text(),
         1.0e6,
         Left,

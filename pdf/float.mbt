@@ -99,7 +99,7 @@ fn Converter::ink_paragraph_in_float_box(
   )
   let final_gap = face.descender_pt(style.size) + metrics.padding_bottom
   let (overflow, end_y) = flow.typeset_box(
-    parse_formatted(node.content(), style),
+    parse_formatted(node.content(), style, cjk_breaks=session().cjk_line_breaks),
     metrics,
     style,
     align~,
@@ -220,7 +220,12 @@ fn Converter::image_caption_height(
   )
   flow.indent(left, right, () => {
     flow.height_of(
-      parse_formatted(node.captioned_title(), style, normalize=false),
+      parse_formatted(
+        node.captioned_title(),
+        style,
+        normalize=false,
+        cjk_breaks=session().cjk_line_breaks,
+      ),
       line_metrics(base_line_height(), flow.font(style), caption_font_size()),
       style,
     )

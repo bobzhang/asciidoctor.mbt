@@ -133,9 +133,14 @@ fn body_cell_fragments(text : String, base : Style) -> Array[Fragment] {
       rest = rest[j:].to_owned()
     }
     paragraphs.push(squeeze_whitespace(rest))
-    parse_formatted(paragraphs.join("\n\n"), base, normalize=false)
+    parse_formatted(
+      paragraphs.join("\n\n"),
+      base,
+      normalize=false,
+      cjk_breaks=session().cjk_line_breaks,
+    )
   } else {
-    parse_formatted(text, base)
+    parse_formatted(text, base, cjk_breaks=session().cjk_line_breaks)
   }
 }
 
@@ -204,7 +209,11 @@ fn cell_fragments(
       .or_some(t_num("table_cell_line_height"))
       .unwrap_or(lh)
     let base = { ..base, text_transform: None, }
-    (base, parse_formatted(text, base), line_height)
+    (
+      base,
+      parse_formatted(text, base, cjk_breaks=session().cjk_line_breaks),
+      line_height,
+    )
   } else {
     let cell_lh = t_num("table_cell_line_height").unwrap_or(table_lh)
     match cell.style {

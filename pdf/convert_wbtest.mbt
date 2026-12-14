@@ -318,3 +318,81 @@ test "an AsciiDoc table cell lays out its blocks and a TOC reserves its pages" {
   let document = @pdflite.pdf_read_document_from_bytes(pdf)
   inspect(document.pages_of_pagetree().length(), content="1")
 }
+
+///|
+test "scripts=cjk inserts zero-width spaces before CJK characters without corrupting tags" {
+  let fragments = parse_formatted(
+    "MoonBit 是一门语言。<a anchor=\"_中文\">见<strong>第1章</strong></a>，日本語カタカナ\u{3000}\u{20000}A",
+    text_style(),
+    cjk_breaks=true,
+  )
+  let shown = fragments
+    .map(f => f.text.replace_all(old="\u{200b}", new="^"))
+    .join("|")
+  inspect(
+    shown,
+    content="MoonBit ^是^一^门^语^言。|^见|^第1^章|^，^日^本^語^カ^タ^カ^ナ^\u{3000}^\u{20000}A",
+  )
+  // anchor attribute value must stay untouched (no zero-width spaces)
+  inspect(
+    fragments
+    .iter()
+    .any(f => f.style.link == Some(Named(pdf_anchor_name("_中文")))),
+    content="true",
+  )
+  // off by default
+  let plain = parse_formatted("MoonBit 是一门语言", text_style())
+  inspect(plain[0].text.contains("\u{200b}"), content="false")
+}
+
+///|
+test "scripts=cjk activates on convert_document and leaves source blocks untouched" {
+  register()
+  let catalog = test_catalog()
+  let doc = @asciidoctor.load(
+    "= T\n:scripts: cjk\n\n中文段落。\n\n[source,text]\n----\n中文代码\n----\n",
+    options=@core.Options::new(backend="pdf", standalone=true),
+  )
+  let pdf = convert_document(doc, catalog)
+  inspect(session().cjk_line_breaks, content="true")
+  inspect(pdf[0:5].to_owned(), content="b\"%PDF-\"")
+  // source blocks do not get zero-width spaces inserted
+  let converter = Converter::new(doc, new_flow(catalog))
+  let chunks = converter.code_chunks(doc.blocks[1], text_style()).fragments
+  inspect(chunks.iter().any(f => f.text.contains("\u{200b}")), content="false")
+}
+
+///|
+test "rounded_rect_item emits curved path when radius > 0 and Rect when 0" {
+  let square = rounded_rect_item(
+    10.0,
+    20.0,
+    100.0,
+    40.0,
+    0.0,
+    fill=rgb_hex(0xF8FAFC),
+    stroke=rgb_hex(0xE2E8F0),
+    stroke_width=0.5,
+  )
+  inspect(square is Rect(_), content="true")
+  let rounded = rounded_rect_item(
+    10.0,
+    20.0,
+    100.0,
+    40.0,
+    4.0,
+    fill=rgb_hex(0xF8FAFC),
+    stroke=rgb_hex(0xE2E8F0),
+    stroke_width=0.5,
+  )
+  let curve_count = match rounded {
+    Graphic(g) =>
+      match g.ops {
+        [Path(p)] =>
+          p.segments.filter(s => s is CurveTo(_, _, _, _, _, _)).length()
+        _ => -1
+      }
+    _ => -1
+  }
+  inspect(curve_count, content="4")
+}

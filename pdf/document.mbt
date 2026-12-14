@@ -118,6 +118,7 @@ pub fn convert_document(doc : @core.Node, catalog : FontCatalog) -> Bytes raise 
   let theme = document_theme(doc)
   current_theme.val = theme
   session().font_scope = None
+  session().cjk_line_breaks = doc.attr("scripts") == Some("cjk")
   session().page_setup = resolve_page_setup(doc)
   report_document_features(doc, catalog)
   // `outline`, `outline-title` and `pagenums` are on unless specified

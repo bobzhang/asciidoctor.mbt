@@ -875,7 +875,12 @@ fn Converter::ink_prose(
   let face = self.flow.font(style)
   let metrics = line_metrics(line_height, face, style.size)
   self.flow.typeset(
-    parse_formatted(text, style, normalize~),
+    parse_formatted(
+      text,
+      style,
+      normalize~,
+      cjk_breaks=session().cjk_line_breaks,
+    ),
     metrics,
     style,
     align=align.unwrap_or(self.text_align),

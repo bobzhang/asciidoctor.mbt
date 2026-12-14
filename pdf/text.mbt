@@ -356,17 +356,86 @@ fn markup_parses(s : String) -> Bool {
 }
 
 ///|
+/// Whether `c` matches Ruby asciidoctor-pdf's `CjkLineBreakRx`:
+/// `[\u3000\u30a0-\u30ff\u3040-\u309f\p{Han}\uff00-\uffef]`.
+fn is_cjk_line_break_char(c : Char) -> Bool {
+  let cp = c.to_int()
+  if cp < 0x2E80 {
+    return false
+  }
+  // Ideographic Space, Hiragana, Katakana
+  cp == 0x3000 ||
+  (cp >= 0x3040 && cp <= 0x30FF) ||
+  // Halfwidth and Fullwidth Forms
+  (cp >= 0xFF00 && cp <= 0xFFEF) ||
+  // Unicode Script=Han (CJK Unified Ideographs & Extensions, Radicals, Compatibility)
+  (cp >= 0x4E00 && cp <= 0x9FFF) ||
+  (cp >= 0x3400 && cp <= 0x4DBF) ||
+  (cp >= 0x2E80 && cp <= 0x2E99) ||
+  (cp >= 0x2E9B && cp <= 0x2EF3) ||
+  (cp >= 0x2F00 && cp <= 0x2FD5) ||
+  cp == 0x3005 ||
+  cp == 0x3007 ||
+  (cp >= 0x3021 && cp <= 0x3029) ||
+  (cp >= 0x3038 && cp <= 0x303B) ||
+  (cp >= 0xF900 && cp <= 0xFA6D) ||
+  (cp >= 0xFA70 && cp <= 0xFAD9) ||
+  cp == 0x16FE2 ||
+  cp == 0x16FE3 ||
+  cp == 0x16FF0 ||
+  cp == 0x16FF1 ||
+  (cp >= 0x20000 && cp <= 0x2A6DF) ||
+  (cp >= 0x2A700 && cp <= 0x2B739) ||
+  (cp >= 0x2B740 && cp <= 0x2B81D) ||
+  (cp >= 0x2B820 && cp <= 0x2CEA1) ||
+  (cp >= 0x2CEB0 && cp <= 0x2EBE0) ||
+  (cp >= 0x2EBF0 && cp <= 0x2EE5D) ||
+  (cp >= 0x2F800 && cp <= 0x2FA1D) ||
+  (cp >= 0x30000 && cp <= 0x3134A) ||
+  (cp >= 0x31350 && cp <= 0x323AF)
+}
+
+///|
+/// Inserts a zero-width space (`U+200B`) before every CJK line-break
+/// character in `s` (asciidoctor-pdf's `gsub CjkLineBreakRx, ZeroWidthSpace`).
+fn insert_cjk_line_breaks(s : String) -> String {
+  let mut has_cjk = false
+  for c in s {
+    if is_cjk_line_break_char(c) {
+      has_cjk = true
+      break
+    }
+  }
+  if !has_cjk {
+    return s
+  }
+  let sb = StringBuilder(capacity=s.length() * 2)
+  for c in s {
+    if is_cjk_line_break_char(c) {
+      sb.write_char('\u{200b}')
+    }
+    sb.write_char(c)
+  }
+  sb.to_string()
+}
+
+///|
 /// Parse formatted text into fragments. `<br>` becomes a "\n" fragment;
 /// with `normalize`, runs of whitespace (including newlines) collapse to
 /// one space, as asciidoctor-pdf's formatter does for prose.
+/// When `cjk_breaks` is true (`scripts=cjk`), zero-width spaces are inserted
+/// into decoded text content (never inside tag attributes such as `anchor`),
+/// keeping CJK link targets intact.
 fn parse_formatted(
   markup : String,
   base : Style,
   normalize~ : Bool = true,
+  cjk_breaks~ : Bool = false,
 ) -> Array[Fragment] {
   if !markup_parses(markup) {
     // shown as it is, markup and all
     let text = if normalize { collapse_whitespace(markup) } else { markup }
+    let text = if cjk_breaks { insert_cjk_line_breaks(text) } else { text }
     return [{ text, style: base, anchor: None, }]
   }
   let fragments : Array[Fragment] = []
@@ -383,6 +452,11 @@ fn parse_formatted(
       let content = match style.text_transform {
         Some(transform) => transform_text(content, transform)
         None => content
+      }
+      let content = if cjk_breaks {
+        insert_cjk_line_breaks(content)
+      } else {
+        content
       }
       if !content.is_empty() {
         fragments.push({ text: content, style, anchor: None, })
