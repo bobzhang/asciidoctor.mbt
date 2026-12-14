@@ -30,12 +30,33 @@ priv enum Action {
 }
 
 ///|
+/// A flattened rule's pre-resolved action (no per-token state map lookup).
+priv enum FlatAction {
+  Emit(String)
+  EmitPop(String)
+  EmitPushSelf(String)
+  EmitPush(String, State)
+  EmitPushNamed(String, String)
+  Call((Lexer, @regex.MatchData) -> Unit)
+}
+
+///|
+/// A rule flattened from mixins with its conservative leading-character set.
+priv struct FlatRule {
+  re : @regex.Regex
+  at_bol : Bool
+  action : FlatAction
+  can_match : ((String, Int32) -> Bool)?
+  first : FirstChars?
+}
+
+///|
 /// A rule of a state: a pattern and its action, or the rules of another
-/// state mixed in (by name, resolved when the rule is tried).
+/// state mixed in (by name, flattened lazily on first use).
 priv enum Rule {
-  /// the pattern, whether it starts with `^`, the action, and a test that
-  /// tells, before matching, when the pattern cannot match at a position
-  Match(@regex.Regex, Bool, Action, ((String, Int32) -> Bool)?)
+  /// the pattern, whether it starts with `^`, the action, an optional
+  /// pre-check, and its conservative leading-character set
+  Match(@regex.Regex, Bool, Action, ((String, Int32) -> Bool)?, FirstChars?)
   Mixin(String)
 }
 
@@ -44,6 +65,22 @@ priv enum Rule {
 struct State {
   name : String
   rules : Array[Rule]
+  mut prepared : Bool
+  mut use_ascii_table : Bool
+  mut ascii_rules : FixedArray[Array[FlatRule]]
+  mut non_ascii_rules : Array[FlatRule]
+}
+
+///|
+fn State::make(name : String, rules : Array[Rule]) -> State {
+  {
+    name,
+    rules,
+    prepared: false,
+    use_ascii_table: false,
+    ascii_rules: FixedArray::make(0, []),
+    non_ascii_rules: [],
+  }
 }
 
 ///|
@@ -83,25 +120,35 @@ pub struct Lexer {
 const MAX_NULL_SCANS = 5
 
 ///|
-let regex_cache : Map[String, @regex.Regex] = Map([])
+let regex_cache : Map[String, (@regex.Regex, FirstChars?)] = Map([])
 
 ///|
-/// Compile a Ruby regex (`flags` among `i`, `m`, `x`), once per pattern.
-/// Unicode properties the regex engine lacks are expanded first (see
-/// `expand_properties`). A pattern that does not compile is a porting
-/// error.
-fn compile(pattern : String, flags : String) -> @regex.Regex {
+/// Compile a Ruby regex (`flags` among `i`, `m`, `x`) and its conservative
+/// leading-character set, once per pattern. Unicode properties the regex
+/// engine lacks are expanded first (see `expand_properties`). A pattern that
+/// does not compile is a porting error.
+fn compile_rule(
+  pattern : String,
+  flags : String,
+) -> (@regex.Regex, FirstChars?) {
   let key = flags + "/" + pattern
   match regex_cache.get(key) {
-    Some(re) => re
+    Some(entry) => entry
     None => {
       let re = @regex.compile(expand_properties(pattern), flags~) catch {
         _ => abort("rouge: cannot compile /\{pattern}/\{flags}")
       }
-      regex_cache[key] = re
-      re
+      let first = compute_first_chars(pattern, flags)
+      let entry = (re, first)
+      regex_cache[key] = entry
+      entry
     }
   }
+}
+
+///|
+fn compile(pattern : String, flags : String) -> @regex.Regex {
+  compile_rule(pattern, flags).0
 }
 
 ///|
@@ -126,6 +173,13 @@ pub fn Lexer::new(
 }
 
 ///|
+fn Lexer::invalidate_states(self : Lexer) -> Unit {
+  for _, st in self.states {
+    st.prepared = false
+  }
+}
+
+///|
 /// Define the state `name` (Rouge's `state :name do ... end`).
 pub fn Lexer::state(
   self : Lexer,
@@ -134,7 +188,8 @@ pub fn Lexer::state(
 ) -> Unit {
   let b = { rules: [], }
   defn(b)
-  self.states[name] = { name, rules: b.rules, }
+  self.states[name] = State::make(name, b.rules)
+  self.invalidate_states()
 }
 
 ///|
@@ -147,8 +202,10 @@ pub fn Lexer::prepend(
   let b = { rules: [], }
   defn(b)
   match self.states.get(name) {
-    Some(state) =>
-      self.states[name] = { name, rules: [..b.rules, ..state.rules], }
+    Some(state) => {
+      self.states[name] = State::make(name, [..b.rules, ..state.rules])
+      self.invalidate_states()
+    }
     None => abort("rouge: no such state \{name}")
   }
 }
@@ -163,8 +220,10 @@ pub fn Lexer::append(
   let b = { rules: [], }
   defn(b)
   match self.states.get(name) {
-    Some(state) =>
-      self.states[name] = { name, rules: [..state.rules, ..b.rules], }
+    Some(state) => {
+      self.states[name] = State::make(name, [..state.rules, ..b.rules])
+      self.invalidate_states()
+    }
     None => abort("rouge: no such state \{name}")
   }
 }
@@ -205,9 +264,8 @@ pub fn StateBuilder::rule(
     Some(state) => EmitThen(tok, state)
     None => Emit(tok)
   }
-  self.rules.push(
-    Match(compile(pattern, flags), pattern.has_prefix("^"), action, None),
-  )
+  let (re, first) = compile_rule(pattern, flags)
+  self.rules.push(Match(re, pattern.has_prefix("^"), action, None, first))
 }
 
 ///|
@@ -221,9 +279,8 @@ pub fn StateBuilder::call(
   flags~ : String = "",
   can_match? : (String, Int32) -> Bool,
 ) -> Unit {
-  self.rules.push(
-    Match(compile(pattern, flags), pattern.has_prefix("^"), Call(f), can_match),
-  )
+  let (re, first) = compile_rule(pattern, flags)
+  self.rules.push(Match(re, pattern.has_prefix("^"), Call(f), can_match, first))
 }
 
 ///|
@@ -289,6 +346,8 @@ pub fn Lexer::continue_lex(
   emit : (String, String) -> Unit,
 ) -> Unit {
   let mut last_tok : String? = None
+  let mut last_str = ""
+  let mut merging = false
   let last_val = StringBuilder()
   self.stream_tokens(text, fn(tok, val) {
     if val == "" {
@@ -296,18 +355,32 @@ pub fn Lexer::continue_lex(
     }
     match last_tok {
       Some(t) if t == tok => {
+        if !merging {
+          last_val.reset()
+          last_val.write_string(last_str)
+          merging = true
+        }
         last_val.write_string(val)
         return
       }
-      Some(t) => emit(t, last_val.to_string())
+      Some(t) =>
+        if merging {
+          emit(t, last_val.to_string())
+          merging = false
+        } else {
+          emit(t, last_str)
+        }
       None => ()
     }
     last_tok = Some(tok)
-    last_val.reset()
-    last_val.write_string(val)
+    last_str = val
   })
   if last_tok is Some(t) {
-    emit(t, last_val.to_string())
+    if merging {
+      emit(t, last_val.to_string())
+    } else {
+      emit(t, last_str)
+    }
   }
 }
 
@@ -357,6 +430,86 @@ fn Lexer::top_state(self : Lexer) -> State {
 }
 
 ///|
+fn Lexer::flatten_rules(
+  self : Lexer,
+  rules : Array[Rule],
+  out : Array[FlatRule],
+  visiting : Set[String],
+) -> Unit {
+  for rule in rules {
+    match rule {
+      Mixin(name) =>
+        if !visiting.contains(name) {
+          visiting.insert(name)
+          self.flatten_rules(self.get_state(name).rules, out, visiting)
+          visiting.remove(name)
+        }
+      Match(re, at_bol, action, can_match, first) => {
+        let flat_action = match action {
+          Emit(tok) => FlatAction::Emit(tok)
+          EmitThen(tok, "#pop") => FlatAction::EmitPop(tok)
+          EmitThen(tok, "#push") => FlatAction::EmitPushSelf(tok)
+          EmitThen(tok, name) =>
+            match self.states.get(name) {
+              Some(st) => FlatAction::EmitPush(tok, st)
+              None => FlatAction::EmitPushNamed(tok, name)
+            }
+          Call(f) => FlatAction::Call(f)
+        }
+        out.push({ re, at_bol, action: flat_action, can_match, first, })
+      }
+    }
+  }
+}
+
+///|
+fn Lexer::prepare_state(self : Lexer, state : State) -> Unit {
+  let flat : Array[FlatRule] = []
+  let visiting : Set[String] = Set([])
+  if state.name != "#anonymous" {
+    visiting.insert(state.name)
+  }
+  self.flatten_rules(state.rules, flat, visiting)
+  // Avoid allocating 128 bucket arrays for tiny or anonymous (`push_rules`) states;
+  // `step` still filters each rule in O(1) using `r.first`.
+  if flat.length() <= 4 || state.name == "#anonymous" {
+    state.use_ascii_table = false
+    state.ascii_rules = FixedArray::make(0, [])
+    state.non_ascii_rules = flat
+    state.prepared = true
+    return
+  }
+  let buckets : FixedArray[Array[FlatRule]] = FixedArray::makei(128, fn(_) {
+    []
+  })
+  let non_ascii : Array[FlatRule] = []
+  for r in flat {
+    match r.first {
+      None => {
+        for c in 0..<128 {
+          buckets[c].push(r)
+        }
+        non_ascii.push(r)
+      }
+      Some(fc) => {
+        for c in 0..<128 {
+          if fc.ascii[c] {
+            buckets[c].push(r)
+          }
+        }
+        if fc.non_ascii {
+          non_ascii.push(r)
+        }
+      }
+    }
+  }
+  state.use_ascii_table = true
+  state.ascii_rules = buckets
+  state.non_ascii_rules = non_ascii
+  state.prepared = true
+}
+
+///|
 /// Rouge's `step`: try the rules of `state` in order at `pos` of `text` (as
 /// StringScanner does: the text as if it began there, `try_scan_at`); the
 /// number of characters consumed by the first that matches.
@@ -367,47 +520,72 @@ fn Lexer::step(
   pos : Int32,
   bol : Bool,
 ) -> Int32? {
-  for rule in state.rules {
-    match rule {
-      Mixin(name) =>
-        match self.step(self.get_state(name), text, pos, bol) {
-          Some(size) => return Some(size)
-          None => ()
-        }
-      Match(re, at_bol, action, can_match) => {
-        if at_bol && !bol {
-          continue
-        }
-        if can_match is Some(possible) && !possible(text, pos) {
-          continue
-        }
-        let m = re.try_scan_at(text, pos) catch { _ => None }
-        guard m is Some(m) else { continue }
-        self.current = Some(m)
-        let size = m.end() - pos
-        match action {
-          Emit(tok) => (self.output)(tok, m.matched())
-          EmitThen(tok, next) => {
-            (self.output)(tok, m.matched())
-            match next {
-              "#pop" => ignore(self.stack.pop())
-              "#push" => self.stack.push(self.top_state())
-              name => self.stack.push(self.get_state(name))
+  if !state.prepared {
+    self.prepare_state(state)
+  }
+  let c = text.unsafe_get(pos).to_int()
+  let (rules, check_first) = if state.use_ascii_table {
+    if c < 128 {
+      (state.ascii_rules.unsafe_get(c), false)
+    } else {
+      (state.non_ascii_rules, false)
+    }
+  } else {
+    (state.non_ascii_rules, true)
+  }
+  for r in rules {
+    if r.at_bol && !bol {
+      continue
+    }
+    if check_first {
+      match r.first {
+        Some(fc) =>
+          if c < 128 {
+            if !fc.ascii.unsafe_get(c) {
+              continue
             }
+          } else if !fc.non_ascii {
+            continue
           }
-          Call(f) => f(self, m)
-        }
-        if size == 0 {
-          self.null_steps += 1
-          if self.null_steps > MAX_NULL_SCANS {
-            return None
-          }
-        } else {
-          self.null_steps = 0
-        }
-        return Some(size)
+        None => ()
       }
     }
+    if r.can_match is Some(possible) && !possible(text, pos) {
+      continue
+    }
+    let m = r.re.try_scan_at(text, pos) catch { _ => None }
+    guard m is Some(m) else { continue }
+    self.current = Some(m)
+    let size = m.end() - pos
+    match r.action {
+      Emit(tok) => (self.output)(tok, m.matched())
+      EmitPop(tok) => {
+        (self.output)(tok, m.matched())
+        ignore(self.stack.pop())
+      }
+      EmitPushSelf(tok) => {
+        (self.output)(tok, m.matched())
+        self.stack.push(self.top_state())
+      }
+      EmitPush(tok, next) => {
+        (self.output)(tok, m.matched())
+        self.stack.push(next)
+      }
+      EmitPushNamed(tok, name) => {
+        (self.output)(tok, m.matched())
+        self.stack.push(self.get_state(name))
+      }
+      Call(f) => f(self, m)
+    }
+    if size == 0 {
+      self.null_steps += 1
+      if self.null_steps > MAX_NULL_SCANS {
+        return None
+      }
+    } else {
+      self.null_steps = 0
+    }
+    return Some(size)
   }
   None
 }
@@ -499,7 +677,7 @@ pub fn Lexer::push_rules(self : Lexer, defn : (StateBuilder) -> Unit) -> Unit {
   self.ensure_stack()
   let b = { rules: [], }
   defn(b)
-  self.stack.push({ name: "#anonymous", rules: b.rules, })
+  self.stack.push(State::make("#anonymous", b.rules))
 }
 
 ///|

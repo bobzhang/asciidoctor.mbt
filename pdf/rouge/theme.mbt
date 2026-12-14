@@ -19,52 +19,81 @@ pub(all) struct TokenStyle {
 pub struct Theme {
   name : String
   priv styles : Map[String, TokenStyle]
+  priv resolved : Map[String, TokenStyle?]
+  priv text_style : TokenStyle?
 }
 
 ///|
-let themes : Map[String, Theme] = {
-  let m = Map([])
-  for entry in theme_table {
-    let styles = Map([])
-    for s in entry.1 {
-      styles[s.0] = {
-        fg: if s.1 == "" {
-          None
-        } else {
-          Some(s.1)
-        },
-        bg: if s.2 == "" {
-          None
-        } else {
-          Some(s.2)
-        },
-        bold: s.3,
-        italic: s.4,
-        underline: s.5,
-      }
+let theme_cache : Map[String, Theme] = Map([])
+
+///|
+fn build_theme(
+  name : String,
+  entries : Array[(String, String, String, Bool, Bool, Bool)],
+) -> Theme {
+  let styles = Map([])
+  for s in entries {
+    styles[s.0] = {
+      fg: if s.1 == "" {
+        None
+      } else {
+        Some(s.1)
+      },
+      bg: if s.2 == "" {
+        None
+      } else {
+        Some(s.2)
+      },
+      bold: s.3,
+      italic: s.4,
+      underline: s.5,
     }
-    m[entry.0] = { name: entry.0, styles, }
   }
-  m
+  let theme : Theme = {
+    name,
+    styles,
+    resolved: Map([]),
+    text_style: styles.get("Text"),
+  }
+  // Pre-resolve every standard Rouge token type once per active theme so
+  // `style_for` avoids parent-chain substring allocations on every token.
+  for entry in token_table {
+    let tok = entry.0
+    theme.resolved[tok] = match theme.own_style(tok) {
+      Some(s) => Some(s)
+      None => theme.text_style
+    }
+  }
+  theme
 }
 
 ///|
 /// The theme registered as `name` (Rouge's `Theme.find`).
 pub fn Theme::find(name : String) -> Theme? {
-  themes.get(name)
+  if theme_cache.get(name) is Some(t) {
+    return Some(t)
+  }
+  for entry in theme_table {
+    if entry.0 == name {
+      let t = build_theme(entry.0, entry.1)
+      theme_cache[name] = t
+      return Some(t)
+    }
+  }
+  None
 }
 
 ///|
 /// asciidoctor-pdf's default theme (`asciidoctor_pdf_default`, a variation
 /// on pastie).
 pub fn Theme::default() -> Theme {
-  themes.get("asciidoctor_pdf_default").unwrap()
+  Theme::find("asciidoctor_pdf_default").unwrap()
 }
 
 ///|
 /// The names of the registered themes.
 pub fn Theme::names() -> Array[String] {
-  themes.keys().collect()
+  theme_table.map(e => e.0)
 }
 
 ///|
@@ -73,9 +102,8 @@ pub fn Theme::names() -> Array[String] {
 fn Theme::own_style(self : Theme, tok : String) -> TokenStyle? {
   let mut t = tok
   while true {
-    match self.styles.get(t) {
-      Some(s) => return Some(s)
-      None => ()
+    if self.styles.get(t) is Some(s) {
+      return Some(s)
     }
     match token_parent(t) {
       Some(p) => t = p
@@ -89,8 +117,13 @@ fn Theme::own_style(self : Theme, tok : String) -> TokenStyle? {
 /// The style of `tok` (Rouge's `CSSTheme#style_for`): its own or an
 /// ancestor's, else the theme's `Text` style, else None.
 pub fn Theme::style_for(self : Theme, tok : String) -> TokenStyle? {
-  match self.own_style(tok) {
-    Some(s) => Some(s)
-    None => self.own_style("Text")
+  if self.resolved.get(tok) is Some(cached) {
+    return cached
   }
+  let res = match self.own_style(tok) {
+    Some(s) => Some(s)
+    None => self.text_style
+  }
+  self.resolved[tok] = res
+  res
 }

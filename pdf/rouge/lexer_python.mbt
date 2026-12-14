@@ -1,6 +1,6 @@
 ///|
 /// Python's keywords (Rouge's `Python.keywords`).
-let python_keywords : Array[String] = words(
+let python_keywords : Set[String] = word_set(
   (
     #|assert break continue del elif else except exec
     #|finally for global if lambda pass print raise
@@ -11,7 +11,7 @@ let python_keywords : Array[String] = words(
 
 ///|
 /// Python's builtins (Rouge's `Python.builtins`).
-let python_builtins : Array[String] = words(
+let python_builtins : Set[String] = word_set(
   (
     #|__import__ abs all any apply ascii basestring bin bool buffer
     #|bytearray bytes callable chr classmethod cmp coerce compile
@@ -27,13 +27,13 @@ let python_builtins : Array[String] = words(
 
 ///|
 /// Rouge's `Python.builtins_pseudo`.
-let python_builtins_pseudo : Array[String] = words(
+let python_builtins_pseudo : Set[String] = word_set(
   "self None Ellipsis NotImplemented False True",
 )
 
 ///|
 /// Python's exceptions (Rouge's `Python.exceptions`).
-let python_exceptions : Array[String] = words(
+let python_exceptions : Set[String] = word_set(
   (
     #|ArithmeticError AssertionError AttributeError
     #|BaseException BlockingIOError BrokenPipeError BufferError
