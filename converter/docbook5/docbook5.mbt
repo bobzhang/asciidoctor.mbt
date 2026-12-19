@@ -1,8 +1,8 @@
 ///|
 /// The DocBook 5 converter (Ruby `Converter::DocBook5Converter`).
-pub struct DocBook5Converter {
-  priv backend : String
-  priv mut asciimath_checked : Bool
+struct DocBook5Converter {
+  backend : String
+  mut asciimath_checked : Bool
 }
 
 ///|

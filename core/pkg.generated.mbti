@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/asciidoctor/core"
 
 import {
@@ -284,9 +284,7 @@ pub(all) enum BlockSubs {
   NoSubs
 }
 
-pub struct Callouts {
-  // private fields
-}
+type Callouts
 pub fn Callouts::callout_ids(Self, Int32) -> String
 pub fn Callouts::new() -> Self
 pub fn Callouts::next_list(Self) -> Unit
@@ -757,9 +755,7 @@ pub fn Node::update_attributes(Self, Attributes) -> Unit
 pub fn Node::vfs(Self) -> &Vfs
 pub fn Node::xreftext(Self, xrefstyle? : String) -> String?
 
-pub struct NullVfs {
-  // private fields
-}
+type NullVfs
 pub fn NullVfs::new(cwd? : String) -> &Vfs
 pub impl Vfs for NullVfs
 
@@ -904,9 +900,7 @@ pub struct TableRows {
   mut foot : Array[Array[Node]]
 }
 
-pub struct Timings {
-  // private fields
-}
+type Timings
 pub fn Timings::convert(Self) -> Double?
 pub fn Timings::new(() -> Double) -> Self
 pub fn Timings::parse(Self) -> Double?

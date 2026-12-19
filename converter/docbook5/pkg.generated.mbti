@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/asciidoctor/converter/docbook5"
 
 import {
@@ -11,9 +11,7 @@ pub fn register() -> Unit
 // Errors
 
 // Types and methods
-pub struct DocBook5Converter {
-  // private fields
-}
+type DocBook5Converter
 pub fn DocBook5Converter::new(backend? : String) -> Self
 pub impl @core.Converter for DocBook5Converter
 

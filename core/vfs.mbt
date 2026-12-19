@@ -17,8 +17,8 @@ pub(open) trait Vfs {
 
 ///|
 /// A file system without any files.
-pub struct NullVfs {
-  priv working_dir : String
+struct NullVfs {
+  working_dir : String
 }
 
 ///|

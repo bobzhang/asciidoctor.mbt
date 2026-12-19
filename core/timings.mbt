@@ -4,10 +4,10 @@
 /// by the caller: a function returning the current time in seconds (ideally
 /// from a monotonic clock). Pass it with `Options::new(timings=...)`; loading
 /// records `read` and `parse`, converting the document records `convert`.
-pub struct Timings {
-  priv clock : () -> Double
-  priv log : Map[String, Double]
-  priv timers : Map[String, Double]
+struct Timings {
+  clock : () -> Double
+  log : Map[String, Double]
+  timers : Map[String, Double]
 }
 
 ///|

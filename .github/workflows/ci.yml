@@ -35,13 +35,17 @@ jobs:
       - name: Fetch dependencies
         run: moon update
 
-      - name: Format and interface check
+      - name: Format check
         run: |
-          moon fmt
+          moon fmt --check
+          moon -C pdf fmt --check
+
+      - name: Interface check
+        if: matrix.moonbit == 'pre-release'
+        run: |
           moon info
-          moon -C pdf fmt
           moon -C pdf info
-          git diff --exit-code
+          git diff --exit-code -- '*.mbti'
 
       # type-check all targets, unit tests on wasm-gc/native/js, golden parity
       - name: Check

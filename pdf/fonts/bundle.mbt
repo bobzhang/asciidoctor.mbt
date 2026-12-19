@@ -12,9 +12,9 @@
 /// A set of bundled files, by the name they have in their directory
 /// (`notoserif-regular-subset.ttf`, `fas/fa-solid.ttf`). Each is decoded
 /// when it is first asked for, then kept.
-pub struct Bundle {
-  priv files : Map[String, () -> Bytes]
-  priv decoded : Map[String, Bytes]
+struct Bundle {
+  files : Map[String, () -> Bytes]
+  decoded : Map[String, Bytes]
 }
 
 ///|

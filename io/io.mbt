@@ -56,13 +56,13 @@ priv enum Entry {
 
 ///|
 /// A caching VFS backed by the real file system (filled asynchronously).
-pub struct FsVfs {
-  priv files : Map[String, Entry]
-  priv dirs : Map[String, Bool]
-  priv misses : Array[String]
-  priv missed : Map[String, Bool]
-  priv working_dir : String
-  priv home_dir : String
+struct FsVfs {
+  files : Map[String, Entry]
+  dirs : Map[String, Bool]
+  misses : Array[String]
+  missed : Map[String, Bool]
+  working_dir : String
+  home_dir : String
 }
 
 ///|

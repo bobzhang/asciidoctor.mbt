@@ -1,8 +1,8 @@
 ///|
 /// The man page (groff/troff) converter (Ruby `Converter::ManPageConverter`).
-pub struct ManPageConverter {
-  priv mut refs : Map[String, @core.Node]?
-  priv mut resolving_xref : Bool
+struct ManPageConverter {
+  mut refs : Map[String, @core.Node]?
+  mut resolving_xref : Bool
 }
 
 ///|

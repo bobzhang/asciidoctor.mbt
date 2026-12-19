@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/asciidoctor-pdf/rouge"
 
 import {
@@ -189,9 +189,7 @@ pub fn Lexer::tokens(Self, String) -> Array[(String, String)]
 
 type State
 
-pub struct StateBuilder {
-  // private fields
-}
+type StateBuilder
 pub fn StateBuilder::call(Self, String, (Lexer, @regex.MatchData) -> Unit, flags? : String, can_match? : (String, Int32) -> Bool) -> Unit
 pub fn StateBuilder::mix_in(Self, String) -> Unit
 pub fn StateBuilder::rule(Self, String, String, flags? : String, next? : String) -> Unit
