@@ -1,6 +1,6 @@
 name = "bobzhang/asciidoctor-pdf"
 
-version = "0.2.5"
+version = "0.2.6"
 
 readme = "README.mbt.md"
 
@@ -13,7 +13,7 @@ keywords = [ "asciidoc", "asciidoctor", "asciidoctor-pdf", "pdf" ]
 description = "PDF backend for asciidoctor.mbt: a port of Asciidoctor PDF 2.3.27 with its themes and fonts bundled"
 
 import {
-  "bobzhang/asciidoctor@0.3.7",
+  "bobzhang/asciidoctor@0.3.8",
   "bobzhang/prawn@0.2.5",
   "bobzhang/pygments@0.2.10",
   "moonbitlang/pagelayout@0.9.2",
