@@ -1,10 +1,10 @@
 ///|
 /// The HTML 5 converter (Ruby `Converter::Html5Converter`).
-pub struct Html5Converter {
-  priv xml_mode : Bool
-  priv void_element_slash : String
-  priv mut refs : Map[String, @core.Node]?
-  priv mut resolving_xref : Bool
+struct Html5Converter {
+  xml_mode : Bool
+  void_element_slash : String
+  mut refs : Map[String, @core.Node]?
+  mut resolving_xref : Bool
 }
 
 ///|

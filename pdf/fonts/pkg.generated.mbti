@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/asciidoctor-pdf/fonts"
 
 // Values
@@ -9,9 +9,7 @@ pub fn inflate_armoured(Array[Bytes]) -> Bytes
 // Errors
 
 // Types and methods
-pub struct Bundle {
-  // private fields
-}
+type Bundle
 pub fn Bundle::contains(Self, String) -> Bool
 pub fn Bundle::from_armoured(Array[(String, () -> Array[Bytes])]) -> Self
 pub fn Bundle::get(Self, String) -> Bytes?

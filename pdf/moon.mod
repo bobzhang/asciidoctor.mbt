@@ -14,11 +14,11 @@ description = "PDF backend for asciidoctor.mbt: a port of Asciidoctor PDF 2.3.27
 
 import {
   "bobzhang/asciidoctor@0.3.7",
-  "bobzhang/prawn@0.2.4",
-  "bobzhang/pygments@0.2.8",
-  "moonbitlang/pagelayout@0.8.2",
-  "moonbitlang/pdflite@0.4.2",
-  "moonbitlang/async@0.22.10",
+  "bobzhang/prawn@0.2.5",
+  "bobzhang/pygments@0.2.10",
+  "moonbitlang/pagelayout@0.9.2",
+  "moonbitlang/pdflite@0.4.11",
+  "moonbitlang/async@0.22.11",
   "moonbit-community/yaml@0.0.10",
 }
 

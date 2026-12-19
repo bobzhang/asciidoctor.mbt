@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/asciidoctor/io"
 
 import {
@@ -43,9 +43,7 @@ pub(all) enum Destination {
   NoWrite
 }
 
-pub struct FsVfs {
-  // private fields
-}
+type FsVfs
 pub fn FsVfs::add(Self, String, Bytes) -> Unit
 pub async fn FsVfs::fetch(Self, String) -> Unit
 pub fn FsVfs::new(cwd? : String, home? : String) -> Self

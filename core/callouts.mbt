@@ -1,9 +1,9 @@
 ///|
 /// Tracks callouts across listing blocks and callout lists (Ruby `Callouts`).
-pub struct Callouts {
-  priv lists : Array[Array[(Int32, String)]]
-  priv mut list_index : Int32
-  priv mut co_index : Int32
+struct Callouts {
+  lists : Array[Array[(Int32, String)]]
+  mut list_index : Int32
+  mut co_index : Int32
 }
 
 ///|

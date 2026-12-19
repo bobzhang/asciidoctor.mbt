@@ -85,8 +85,8 @@ fn State::make(name : String, rules : Array[Rule]) -> State {
 
 ///|
 /// Rules being defined for a state (Rouge's `StateDSL`).
-pub struct StateBuilder {
-  priv rules : Array[Rule]
+struct StateBuilder {
+  rules : Array[Rule]
 }
 
 ///|
