@@ -20,7 +20,7 @@ test "should raise an exception when a converter cannot be resolved before conve
     error_message(() => {
       @asciidoctor.convert(
         input,
-        options=@core.Options::new(backend="unknownBackend"),
+        options=@core.Options(backend="unknownBackend"),
       )
     }),
     content="asciidoctor: FAILED: missing converter for backend 'unknownBackend'. Processing aborted.",
@@ -32,7 +32,7 @@ test "missing converter: the loaded document reports the error and is not parsed
   let (doc, messages) = @core.with_memory_logger(() => {
     @asciidoctor.load(
       "= Title\n\n<<missing>>\n\nfoo::bar[]",
-      options=@core.Options::new(backend="nope"),
+      options=@core.Options(backend="nope"),
     )
   })
   debug_inspect(
@@ -59,7 +59,7 @@ test "missing converter set by a document header attribute" {
     error_message(() => {
       @asciidoctor.convert(
         "= Title\n:backend: nope\n\ntext",
-        options=@core.Options::new(safe=@core.SAFE_UNSAFE),
+        options=@core.Options(safe=@core.SAFE_UNSAFE),
       )
     }),
     content="asciidoctor: FAILED: missing converter for backend 'nope'. Processing aborted.",
@@ -71,18 +71,18 @@ test "a converter registered by the user replaces the built-in one" {
   let builtin = @core.lookup_converter("docbook5").unwrap()
   let custom : @core.ConverterFactory = (backend, htmlsyntax, doc) => {
     let delegate = builtin(backend, htmlsyntax, doc)
-    @core.CompositeConverter::new(delegate, handlers={
+    @core.CompositeConverter(delegate, handlers={
       "paragraph": node => "<para>custom: \{node.content()}</para>",
     })
   }
   @core.register_converter(["docbook5"], custom)
   let output = {
     defer @core.register_converter(["docbook5"], builtin)
-    @asciidoctor.convert("text", options=@core.Options::new(backend="docbook5"))
+    @asciidoctor.convert("text", options=@core.Options(backend="docbook5"))
   }
   inspect(output, content="<para>custom: text</para>")
   inspect(
-    @asciidoctor.convert("text", options=@core.Options::new(backend="docbook5")),
+    @asciidoctor.convert("text", options=@core.Options(backend="docbook5")),
     content="<simpara>text</simpara>",
   )
 }
@@ -94,7 +94,7 @@ test "manpage backend requires the manpage doctype" {
     error_message(() => {
       @asciidoctor.convert(
         "= Title\n:backend: manpage\n\ntext",
-        options=@core.Options::new(safe=@core.SAFE_UNSAFE, standalone=true),
+        options=@core.Options(safe=@core.SAFE_UNSAFE, standalone=true),
       )
     })
   })
@@ -107,7 +107,7 @@ test "manpage backend requires the manpage doctype" {
 
 ///|
 fn cat_in_sink_extensions() -> @core.Extensions raise {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.block_macro("cat_in_sink", (parent, target, attrs) => {
     let image_attrs = @core.Attributes::new()
     if target != "" {
@@ -129,7 +129,7 @@ test "should raise an exception if mandatory target attribute is not provided fo
     error_message(() => {
       @asciidoctor.convert(
         "cat_in_sink::[]",
-        options=@core.Options::new(extensions=exts),
+        options=@core.Options(extensions=exts),
       )
     }),
     content="Unable to create an image block, target attribute is required",
@@ -137,7 +137,7 @@ test "should raise an exception if mandatory target attribute is not provided fo
   inspect(
     @asciidoctor.convert(
       "cat_in_sink::25[]",
-      options=@core.Options::new(extensions=exts),
+      options=@core.Options(extensions=exts),
     ),
     content=(
       #|<div class="imageblock">
@@ -151,7 +151,7 @@ test "should raise an exception if mandatory target attribute is not provided fo
 
 ///|
 test "invalid macro names are rejected" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   try exts.block_macro("bad name", (_, _, _) => None) catch {
     e => inspect(e, content="invalid name for block macro: bad name")
   } noraise {
@@ -168,8 +168,8 @@ test "invalid macro names are rejected" {
 test "normalize_asset_path raises when not autocorrecting a path outside the jail" {
   let doc = @asciidoctor.load(
     "",
-    options=@core.Options::new(
-      vfs=@core.MemoryVfs::new(cwd="/project", home="/home/user"),
+    options=@core.Options(
+      vfs=@core.MemoryVfs(cwd="/project", home="/home/user"),
       parse=false,
     ),
   )

@@ -265,7 +265,7 @@ fn Converter::rouge_chunks(
   let formatter = match session.rouge_formatter {
     Some(f) => f
     None => {
-      let f = RougeFormatter::new(node.document().attr("rouge-style"))
+      let f = RougeFormatter(node.document().attr("rouge-style"))
       session.rouge_formatter = Some(f)
       f
     }

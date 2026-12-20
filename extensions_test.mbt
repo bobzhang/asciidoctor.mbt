@@ -5,13 +5,13 @@
 fn convert_with(src : String, exts : @core.Extensions) -> String raise {
   @asciidoctor.convert(
     src,
-    options=@core.Options::new(safe=@core.SAFE_SAFE, extensions=exts),
+    options=@core.Options(safe=@core.SAFE_SAFE, extensions=exts),
   )
 }
 
 ///|
 test "block processor on paragraph" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.block(
     "yell",
     (parent, reader, attrs) => {
@@ -34,7 +34,7 @@ test "block processor on paragraph" {
 
 ///|
 test "block macro" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.block_macro("gist", (parent, target, _attrs) => {
     Some(
       @core.create_block(
@@ -56,7 +56,7 @@ test "block macro" {
 
 ///|
 test "inline macro" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.inline_macro("man", (parent, target, attrs) => {
     Some(
       InlineNode(
@@ -81,7 +81,7 @@ test "inline macro" {
 
 ///|
 test "inline macro with short format and attributes content model" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.inline_macro(
     "kbd2",
     (parent, _target, attrs) => {
@@ -107,12 +107,10 @@ test "inline macro with short format and attributes content model" {
 
 ///|
 test "preprocessor" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.preprocessor((_doc, reader) => {
     Some(
-      @core.Reader::new(
-        reader.read_lines().filter(l => !l.has_prefix("// strip")),
-      ),
+      @core.Reader(reader.read_lines().filter(l => !l.has_prefix("// strip"))),
     )
   })
   inspect(
@@ -128,7 +126,7 @@ test "preprocessor" {
 
 ///|
 test "tree processor" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.tree_processor(doc => {
     for b in doc.blocks {
       b.lines = b.lines.map(@rb.upcase)
@@ -150,7 +148,7 @@ test "tree processor" {
 
 ///|
 test "postprocessor" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.postprocessor((_doc, output) => output + "\n<!-- footer -->")
   inspect(
     convert_with("text", exts),
@@ -165,7 +163,7 @@ test "postprocessor" {
 
 ///|
 test "include processor" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.include_processor(
     (_doc, reader, target, attrs) => {
       reader.push_include_lines(

@@ -18,7 +18,7 @@ fn convert_with(
   }
   @asciidoctor.convert(
     input,
-    options=@core.Options::new(safe=@core.SAFE_SAFE, attributes~, standalone~),
+    options=@core.Options(safe=@core.SAFE_SAFE, attributes~, standalone~),
   )
 }
 
@@ -42,9 +42,7 @@ test "register replaces the unavailable fallback" {
   @pygments.register()
   let doc = @asciidoctor.load(
     hello,
-    options=@core.Options::new(attributes=[
-      ("source-highlighter", Str("pygments")),
-    ]),
+    options=@core.Options(attributes=[("source-highlighter", Str("pygments"))]),
   )
   let hl = doc.syntax_highlighter().unwrap()
   inspect(hl.name(), content="pygments")
@@ -273,7 +271,7 @@ test "adapter API: highlight with options and the returned offset" {
     node,
     "puts 1\n",
     Some("ruby"),
-    @core.HighlightOptions::new(
+    @core.HighlightOptions(
       callouts=marks,
       number_lines="table",
       start_line_number=1,
@@ -302,7 +300,7 @@ test "adapter API: highlight with options and the returned offset" {
     node,
     "puts 1\n",
     Some("ruby"),
-    @core.HighlightOptions::new(number_lines="table", start_line_number=1),
+    @core.HighlightOptions(number_lines="table", start_line_number=1),
   )
   assert_true(offset is None)
 }

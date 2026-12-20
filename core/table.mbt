@@ -507,7 +507,7 @@ fn Node::new_table_cell(
         }
       }
     }
-    let opts = Options::new(standalone=false)
+    let opts = Options(standalone=false)
     opts.parent = Some(doc)
     opts.cursor = inner_cursor
     cd.inner_document = Some(new_document(Some(inner_lines), opts))
@@ -646,7 +646,7 @@ priv struct TableParserContext {
 }
 
 ///|
-fn TableParserContext::new(
+fn TableParserContext::TableParserContext(
   reader : Reader,
   table : Node,
   attributes : Attributes,

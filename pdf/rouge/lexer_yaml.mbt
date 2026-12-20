@@ -23,7 +23,7 @@ fn ruby_to_i(s : String) -> Int32 {
 ///|
 /// Rouge's `YAML` (lexers/yaml.rb), which tracks block indentation.
 pub fn yaml(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("yaml", options~)
+  let lx = Lexer("yaml", options~)
   // the indentation levels (`@indent_stack`), the indentation of the line
   // being lexed (`@next_indent`) and of the block scalar being lexed
   let indent_stack : Array[Int32] = [0]

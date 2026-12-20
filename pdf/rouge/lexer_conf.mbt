@@ -2,7 +2,7 @@
 /// Rouge's `Conf` (lexers/conf.rb): a generic lexer for configuration
 /// files.
 pub fn conf(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("conf", options~)
+  let lx = Lexer("conf", options~)
   // short and sweet
   lx.state("root", fn(s) {
     s.rule("#.*?\\n", "Comment")

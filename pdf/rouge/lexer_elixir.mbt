@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Elixir` (lexers/elixir.rb).
 pub fn elixir(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("elixir", options~)
+  let lx = Lexer("elixir", options~)
   lx.state("root", fn(s) {
     s.rule("\\s+", "Text", flags="m")
     s.rule("#.*$", "Comment.Single")

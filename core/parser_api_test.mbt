@@ -14,7 +14,7 @@ test "removes formatting before partitioning author defined using author attribu
     #|
   let doc = @core.new_document(
     Some(@core.prepare_source_string(input)),
-    @core.Options::new(parse_header_only=true),
+    @core.Options(parse_header_only=true),
   ).parse()
   debug_inspect(doc.attributes.get("authorcount"), content="Some(Int(1))")
   inspect(

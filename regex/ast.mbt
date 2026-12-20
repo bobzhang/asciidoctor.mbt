@@ -68,7 +68,7 @@ priv struct CharClass {
 }
 
 ///|
-fn CharClass::new(
+fn CharClass::CharClass(
   items : Array[ClassItem],
   negated~ : Bool = false,
   icase~ : Bool = false,
@@ -211,7 +211,7 @@ fn Parser::literal(self : Parser, cp : Int32) -> Node {
       items.push(Range(c, c))
       c = fold_next_of(c)
     }
-    Class(CharClass::new(items))
+    Class(CharClass(items))
   } else {
     Char(cp)
   }
@@ -640,11 +640,7 @@ fn linebreak() -> Node {
     Alt([
       Concat([Char('\r'), Char('\n')]),
       Class(
-        CharClass::new([
-          Range(0x0A, 0x0D),
-          Range(0x85, 0x85),
-          Range(0x2028, 0x2029),
-        ]),
+        CharClass([Range(0x0A, 0x0D), Range(0x85, 0x85), Range(0x2028, 0x2029)]),
       ),
     ]),
   )
@@ -743,7 +739,7 @@ fn Parser::parse_escape(self : Parser) -> Node raise RegexError {
     }
     _ =>
       match self.parse_class_escape() {
-        Some(item) => Class(CharClass::new([item], icase=self.icase))
+        Some(item) => Class(CharClass([item], icase=self.icase))
         None => self.literal(self.parse_char_escape())
       }
   }
@@ -1128,5 +1124,5 @@ fn Parser::parse_class(self : Parser) -> CharClass raise RegexError {
     }
   }
   self.depth -= 1
-  CharClass::new(items, negated~, icase=self.icase)
+  CharClass(items, negated~, icase=self.icase)
 }

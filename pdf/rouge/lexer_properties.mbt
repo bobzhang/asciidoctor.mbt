@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Properties` (lexers/properties.rb): Java .properties files.
 pub fn properties(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("properties", options~)
+  let lx = Lexer("properties", options~)
   let identifier = rx("[\\w.-]+")
   lx.state("basic", fn(s) {
     s.rule("[!#].*?\\n", "Comment")

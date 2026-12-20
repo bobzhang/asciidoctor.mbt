@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `CSharp` (lexers/csharp.rb).
 pub fn csharp(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("csharp", options~)
+  let lx = Lexer("csharp", options~)
   // TODO: support more of unicode
   let id = rx("@?[_a-z]\\w*", flags="i")
   // Reserved Identifiers, Contextual Keywords, LINQ Query Expressions

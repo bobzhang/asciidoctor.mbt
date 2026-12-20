@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `JSX` (lexers/jsx.rb).
 pub fn jsx(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("jsx", options~)
+  let lx = Lexer("jsx", options~)
   jsx_states(lx, js_words)
   lx
 }

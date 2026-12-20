@@ -32,7 +32,7 @@ Options mirror Ruby's options hash:
 ```mbt check
 ///|
 test "options" {
-  let options = @core.Options::new(backend="docbook5", attributes=[
+  let options = @core.Options(backend="docbook5", attributes=[
     ("product", Str("MoonBit")),
   ])
   inspect(
@@ -77,7 +77,7 @@ inline macro, preprocessor, tree processor, postprocessor, include and docinfo p
 ```mbt check
 ///|
 test "inline macro extension" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.inline_macro("man", (parent, target, attrs) => {
     let label = "\{target}(\{attrs.pos_str(1).unwrap_or("")})"
     Some(
@@ -93,7 +93,7 @@ test "inline macro extension" {
   })
   let html = @asciidoctor.convert(
     "See man:git[1].",
-    options=@core.Options::new(extensions=exts),
+    options=@core.Options(extensions=exts),
   )
   inspect(
     html,
@@ -149,7 +149,7 @@ next to it). The lexers are large, so the package is not linked by the `@asciido
 ///|
 fn main {
   @pygments.register() // bobzhang/asciidoctor/highlighter/pygments
-  let options = @core.Options::new(attributes=[
+  let options = @core.Options(attributes=[
     ("source-highlighter", Str("pygments")),
   ])
   println(

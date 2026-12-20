@@ -178,7 +178,7 @@ let css_vendor_prefixes : Array[String] = words(css_vendor_prefixes_src)
 ///|
 /// Rouge's `CSS` (lexers/css.rb).
 pub fn css(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("css", options~)
+  let lx = Lexer("css", options~)
   // Documentation: https://www.w3.org/TR/CSS21/syndata.html#characters
   let identifier_src = "[\\p{L}_-][\\p{Word}\\p{Cf}-]*"
   let identifier = rx(identifier_src)

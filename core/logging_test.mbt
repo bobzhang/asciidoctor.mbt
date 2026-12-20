@@ -9,7 +9,7 @@
 ///|
 test "LoggerManager: allows logger instance to be changed" {
   let seen = []
-  let new_logger = @core.Logger::new(m => seen.push(m.text))
+  let new_logger = @core.Logger(m => seen.push(m.text))
   let old_logger = @core.set_logger(new_logger)
   assert_true(physical_equal(@core.logger(), new_logger))
   @core.logger().add({
@@ -31,7 +31,7 @@ test "LoggerManager: allows logger instance to be changed" {
 ///|
 test "Logger: should set level to value specified by level kwarg" {
   let seen = []
-  let logger = @core.Logger::new(m => seen.push(m.text), level=Fatal)
+  let logger = @core.Logger(m => seen.push(m.text), level=Fatal)
   logger.add({
     severity: Warn,
     text: "this is a call",
@@ -44,13 +44,13 @@ test "Logger: should set level to value specified by level kwarg" {
 
 ///|
 test "Logger: should configure logger with level set to WARN by default" {
-  debug_inspect(@core.Logger::new(_ => ()).level, content="Warn")
+  debug_inspect(@core.Logger(_ => ()).level, content="Warn")
 }
 
 ///|
 test "Logger: configures default logger to use a formatter that matches traditional format" {
   let lines = []
-  let logger = @core.Logger::new(m => lines.push(@core.format_log_message(m)))
+  let logger = @core.Logger(m => lines.push(@core.format_log_message(m)))
   logger.add({
     severity: Warn,
     text: "this is a call",
@@ -99,7 +99,7 @@ test "Logger: tracks max severity of messages added (extra)" {
   }
   debug_inspect(logger.max_severity, content="Some(Error)")
   // messages below the level still count toward max severity (Ruby Logger#add)
-  let warn_logger = @core.Logger::new(_ => ())
+  let warn_logger = @core.Logger(_ => ())
   warn_logger.add({
     severity: Info,
     text: "msg",
@@ -111,7 +111,7 @@ test "Logger: tracks max severity of messages added (extra)" {
 
 ///|
 test "Logging: can create an auto-formatting message with context" {
-  let cursor = @core.Cursor::new(
+  let cursor = @core.Cursor(
     file="file.adoc",
     dir="/fixtures",
     path="file.adoc",
@@ -140,7 +140,7 @@ test "Logging: writes message prefixed with program name and source location to 
     #|[#first]
     #|another first paragraph
   let (_, messages) = @core.with_memory_logger(() => {
-    @asciidoctor.convert(input, options=@core.Options::new(standalone=false))
+    @asciidoctor.convert(input, options=@core.Options(standalone=false))
   })
   inspect(
     messages.map(@core.format_log_message).join("\n"),

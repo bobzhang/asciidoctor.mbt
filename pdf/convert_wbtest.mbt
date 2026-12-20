@@ -36,7 +36,7 @@ test "a document converts to a paginated pdf" {
   body.write_string("----\ncode\n----\n")
   let doc = @asciidoctor.load(
     body.to_string(),
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   let pdf = convert_document(doc, catalog)
   let document = @pdflite.pdf_read_document_from_bytes(pdf)
@@ -87,7 +87,7 @@ test "unsupported blocks and inline nodes are reported with their location" {
   let catalog = test_catalog()
   let doc = @asciidoctor.load(
     "= Title\n\nvideo::intro.mp4[poster=cover.png]\n\n|===\na|An AsciiDoc cell\n|===\n",
-    options=@core.Options::new(backend="pdf", standalone=true, sourcemap=true),
+    options=@core.Options(backend="pdf", standalone=true, sourcemap=true),
   )
   ignore(convert_document(doc, catalog))
   inspect(
@@ -99,7 +99,7 @@ test "unsupported blocks and inline nodes are reported with their location" {
   // a new conversion starts a new report
   ignore(
     convert_document(
-      @asciidoctor.load("plain", options=@core.Options::new(backend="pdf")),
+      @asciidoctor.load("plain", options=@core.Options(backend="pdf")),
       catalog,
     ),
   )
@@ -136,7 +136,7 @@ test "document info, top anchor and outline levels" {
   register()
   let doc = @asciidoctor.load(
     "= Title\nJane Doe; John Roe\n:publisher: ACME\n:keywords: a, b\n:outlinelevels: 3:1\n:reproducible:\n\ntext\n",
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   let info = pdf_info(doc)
   let entries = [
@@ -158,7 +158,7 @@ test "document info, top anchor and outline levels" {
   inspect("\{num}:\{expand}", content="3:1")
   let plain = @asciidoctor.load(
     "= T\n:toclevels: 3\n\nx\n",
-    options=@core.Options::new(backend="pdf"),
+    options=@core.Options(backend="pdf"),
   )
   let (num, expand) = outline_levels(plain, resolve_toclevels(plain))
   inspect("\{num}:\{expand}", content="3:3")
@@ -171,7 +171,7 @@ test "destination names and the untitled document title follow asciidoctor-pdf" 
   register()
   let untitled = @asciidoctor.load(
     "== Section\n\ntext\n",
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   inspect(resolve_doctitle(untitled).unwrap_or("-"), content="Untitled")
   inspect(pdf_info(untitled).title.unwrap_or("-"), content="Untitled")
@@ -182,7 +182,7 @@ test "index terms are anchored, stored and sorted as asciidoctor-pdf does" {
   register()
   let doc = @asciidoctor.load(
     "= T\n\nA ((tiger)) and (((cats, big cats, lions))) a lion.\nindexterm:[Felis,see=cat] ((émigré)) ((42))\n",
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   let text = doc.blocks[0].content()
   // a concealed term is an anchor only, a visible one keeps its text
@@ -257,7 +257,7 @@ test "sections are numbered as asciidoctor-pdf's numbered_title" {
   register()
   let book = @asciidoctor.load(
     "= B\n:doctype: book\n:sectnums:\n\n== One\n\n=== Sub\n\ntext\n\n[appendix]\n== App\n\ntext\n",
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   let chapter = book.sections()[0]
   inspect(numbered_title(chapter), content="1. One")
@@ -266,7 +266,7 @@ test "sections are numbered as asciidoctor-pdf's numbered_title" {
   inspect(numbered_title(book.sections()[1]), content="Appendix A: App")
   let article = @asciidoctor.load(
     "= A\n\n== One\n",
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   inspect(numbered_title(article.sections()[0], formal=true), content="One")
 }
@@ -311,7 +311,7 @@ test "an AsciiDoc table cell lays out its blocks and a TOC reserves its pages" {
   let catalog = test_catalog()
   let doc = @asciidoctor.load(
     "= T\n:toc:\n\n== One\n\n[cols=\"1a\"]\n|===\n|* item\n\nparagraph\n|===\n\n== Two\n\ntext\n",
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   let pdf = convert_document(doc, catalog)
   inspect(conversion_warnings().length(), content="0")
@@ -351,13 +351,13 @@ test "scripts=cjk activates on convert_document and leaves source blocks untouch
   let catalog = test_catalog()
   let doc = @asciidoctor.load(
     "= T\n:scripts: cjk\n\n中文段落。\n\n[source,text]\n----\n中文代码\n----\n",
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   let pdf = convert_document(doc, catalog)
   inspect(session().cjk_line_breaks, content="true")
   inspect(pdf[0:5].to_owned(), content="b\"%PDF-\"")
   // source blocks do not get zero-width spaces inserted
-  let converter = Converter::new(doc, new_flow(catalog))
+  let converter = Converter(doc, new_flow(catalog))
   let chunks = converter.code_chunks(doc.blocks[1], text_style()).fragments
   inspect(chunks.iter().any(f => f.text.contains("\u{200b}")), content="false")
 }

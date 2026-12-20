@@ -3816,7 +3816,7 @@ test "Macros: inline footnote macro can be used to define and reference a footno
   let (output, logs) = @core.with_memory_logger(() => {
     @asciidoctor.convert(
       input,
-      options=@core.Options::new(standalone=false, attributes=[
+      options=@core.Options(standalone=false, attributes=[
         ("compat-mode", Str("")),
       ]),
     )

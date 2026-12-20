@@ -6,7 +6,7 @@ struct ManPageConverter {
 }
 
 ///|
-pub fn ManPageConverter::new() -> ManPageConverter {
+pub fn ManPageConverter::ManPageConverter() -> ManPageConverter {
   { refs: None, resolving_xref: false, }
 }
 
@@ -20,7 +20,7 @@ fn init {
 /// calling this function forces the package to be linked).
 pub fn register() -> Unit {
   @core.register_converter(["manpage"], fn(_backend, _htmlsyntax, _doc) {
-    ManPageConverter::new()
+    ManPageConverter()
   })
 }
 

@@ -44,9 +44,9 @@ pub(all) enum Destination {
 }
 
 type FsVfs
+pub fn FsVfs::FsVfs(cwd? : String, home? : String) -> Self
 pub fn FsVfs::add(Self, String, Bytes) -> Unit
 pub async fn FsVfs::fetch(Self, String) -> Unit
-pub fn FsVfs::new(cwd? : String, home? : String) -> Self
 pub impl @core.Vfs for FsVfs
 
 pub(all) enum Source {

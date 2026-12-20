@@ -34,7 +34,7 @@ let cpp_reserved : Set[String] = c_reserved.union(
 ///|
 /// Rouge's `Cpp` (lexers/cpp.rb), a `C` lexer.
 pub fn cpp(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("cpp", options~)
+  let lx = Lexer("cpp", options~)
   lx.set_fresh(fn() { cpp(Map([])) })
   c_states(lx, cpp_keywords, cpp_keywords_type, cpp_reserved, Set([]))
   let id = rx("[a-zA-Z_][a-zA-Z0-9_]*")

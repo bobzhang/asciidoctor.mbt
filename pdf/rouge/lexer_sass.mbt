@@ -2,7 +2,7 @@
 /// Rouge's `Sass` (lexers/sass.rb), with the `Indentation` helpers of
 /// util.rb.
 pub fn sass(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("sass", options~)
+  let lx = Lexer("sass", options~)
   sass_common_states(lx)
   // Indentation's @block_state, @block_indentation, @last_indentation
   let mut block_state : String? = None

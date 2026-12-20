@@ -8,7 +8,7 @@ struct Html5Converter {
 }
 
 ///|
-pub fn Html5Converter::new(htmlsyntax? : String) -> Html5Converter {
+pub fn Html5Converter::Html5Converter(htmlsyntax? : String) -> Html5Converter {
   let xml = htmlsyntax == Some("xml")
   {
     xml_mode: xml,
@@ -25,7 +25,7 @@ pub fn Html5Converter::new(htmlsyntax? : String) -> Html5Converter {
 ///|
 fn init {
   @core.register_converter(["html5"], fn(_backend, htmlsyntax, _doc) {
-    Html5Converter::new(htmlsyntax?)
+    Html5Converter(htmlsyntax?)
   })
 }
 
@@ -34,7 +34,7 @@ fn init {
 /// calling this function forces the package to be linked).
 pub fn register() -> Unit {
   @core.register_converter(["html5"], fn(_backend, htmlsyntax, _doc) {
-    Html5Converter::new(htmlsyntax?)
+    Html5Converter(htmlsyntax?)
   })
 }
 

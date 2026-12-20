@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `JSON` (lexers/json.rb).
 pub fn json(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("json", options~)
+  let lx = Lexer("json", options~)
   json_states(lx)
   lx
 }

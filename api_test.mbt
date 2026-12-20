@@ -11,7 +11,7 @@
 /// is set for standalone documents so the stylesheet is not embedded.
 fn document_from_string(
   src : String,
-  options~ : @core.Options = @core.Options::new(),
+  options~ : @core.Options = @core.Options(),
 ) -> @core.Node {
   if options.standalone is None {
     options.standalone = Some(true)
@@ -26,7 +26,7 @@ fn document_from_string(
 /// Ruby `convert_string_to_embedded`.
 fn convert_string_to_embedded(
   src : String,
-  options~ : @core.Options = @core.Options::new(),
+  options~ : @core.Options = @core.Options(),
 ) -> String {
   options.standalone = Some(false)
   document_from_string(src, options~).convert()
@@ -34,9 +34,7 @@ fn convert_string_to_embedded(
 
 ///|
 /// Ruby `empty_document`: `Document.new [], options` (not parsed).
-fn empty_document(
-  options~ : @core.Options = @core.Options::new(),
-) -> @core.Node {
+fn empty_document(options~ : @core.Options = @core.Options()) -> @core.Node {
   options.parse = false
   @asciidoctor.load_lines([], options~)
 }
@@ -45,7 +43,7 @@ fn empty_document(
 /// Ruby `Document.new data, options` (not parsed). Loads an empty document
 /// first so the built-in converters are registered.
 fn new_document(data : Array[String]?, options : @core.Options) -> @core.Node {
-  @asciidoctor.load_lines([], options=@core.Options::new(parse=false)) |> ignore
+  @asciidoctor.load_lines([], options=@core.Options(parse=false)) |> ignore
   @core.new_document(data, options)
 }
 
@@ -60,7 +58,7 @@ fn fixture_path(name : String) -> String {
 ///|
 /// A virtual file system holding the fixture files the ported tests read.
 fn fixtures_vfs() -> @core.MemoryVfs {
-  let vfs = @core.MemoryVfs::new(cwd="/project", home="/home/user")
+  let vfs = @core.MemoryVfs(cwd="/project", home="/home/user")
   vfs.add_text(fixture_path("sample.adoc"), sample_adoc)
   vfs.add_text(fixture_path("sample-alt-extension.asciidoc"), sample_adoc)
   vfs.add_text(fixture_path("lists.adoc"), lists_adoc)
@@ -92,7 +90,7 @@ fn fixtures_vfs() -> @core.MemoryVfs {
 /// docfilesuffix and docname like `@io.load_file` does.
 fn load_file(
   path : String,
-  options~ : @core.Options = @core.Options::new(),
+  options~ : @core.Options = @core.Options(),
 ) -> @core.Node {
   let vfs = fixtures_vfs()
   let text = @core.decode_text(vfs.files[path])
@@ -252,7 +250,7 @@ let lists_adoc : String =
 ///|
 test "should load input file" {
   let path = fixture_path("sample.adoc")
-  let doc = load_file(path, options=@core.Options::new(safe=@core.SAFE_SAFE))
+  let doc = load_file(path, options=@core.Options(safe=@core.SAFE_SAFE))
   debug_inspect(doc.doctitle(), content="Some(\"Document Title\")")
   inspect(doc.attr("docfile").unwrap(), content=path)
   inspect(doc.attr("docdir").unwrap(), content=fixture_dir)
@@ -262,7 +260,7 @@ test "should load input file" {
 ///|
 test "should load input file with alternate file extension" {
   let path = fixture_path("sample-alt-extension.asciidoc")
-  let doc = load_file(path, options=@core.Options::new(safe=@core.SAFE_SAFE))
+  let doc = load_file(path, options=@core.Options(safe=@core.SAFE_SAFE))
   debug_inspect(doc.doctitle(), content="Some(\"Document Title\")")
   inspect(doc.attr("docfile").unwrap(), content=path)
   inspect(doc.attr("docdir").unwrap(), content=fixture_dir)
@@ -279,7 +277,7 @@ test "should load input string" {
     #|
   let doc = @asciidoctor.load(
     input,
-    options=@core.Options::new(safe=@core.SAFE_SAFE),
+    options=@core.Options(safe=@core.SAFE_SAFE),
   )
   debug_inspect(doc.doctitle(), content="Some(\"Document Title\")")
   assert_false(doc.has_attr("docfile"))
@@ -291,7 +289,7 @@ test "should load input string array" {
   let lines = ["Document Title\n", "==============\n", "\n", "preamble\n"]
   let doc = @asciidoctor.load_lines(
     lines,
-    options=@core.Options::new(safe=@core.SAFE_SAFE),
+    options=@core.Options(safe=@core.SAFE_SAFE),
   )
   debug_inspect(doc.doctitle(), content="Some(\"Document Title\")")
   assert_false(doc.has_attr("docfile"))
@@ -300,7 +298,7 @@ test "should load input string array" {
 
 ///|
 test "should load nil input" {
-  let doc = new_document(None, @core.Options::new(safe=@core.SAFE_SAFE)).parse()
+  let doc = new_document(None, @core.Options(safe=@core.SAFE_SAFE)).parse()
   assert_true(doc.blocks.is_empty())
 }
 
@@ -308,7 +306,7 @@ test "should load nil input" {
 test "should set outfilesuffix attribute to file extension of value of :to_file option if value is a string" {
   let doc = load_file(
     fixture_path("sample.adoc"),
-    options=@core.Options::new(safe=@core.SAFE_SAFE, to_file="out.htm"),
+    options=@core.Options(safe=@core.SAFE_SAFE, to_file="out.htm"),
   )
   debug_inspect(doc.doctitle(), content="Some(\"Document Title\")")
   debug_inspect(doc.attr("outfilesuffix"), content="Some(\".htm\")")
@@ -320,7 +318,7 @@ test "should accept attributes as array" {
   let attributes = @asciidoctor.parse_attributes_option(
     "toc sectnums   source-highlighter=coderay idprefix\tidseparator=-",
   )
-  let doc = @asciidoctor.load("text", options=@core.Options::new(attributes~))
+  let doc = @asciidoctor.load("text", options=@core.Options(attributes~))
   assert_true(doc.has_attr("toc"))
   debug_inspect(doc.attr("toc"), content="Some(\"\")")
   assert_true(doc.has_attr("sectnums"))
@@ -338,7 +336,7 @@ test "should accept attributes as string" {
   let attributes = @asciidoctor.parse_attributes_option(
     "toc sectnums\nsource-highlighter=coderay\nidprefix\nidseparator=-",
   )
-  let doc = @asciidoctor.load("text", options=@core.Options::new(attributes~))
+  let doc = @asciidoctor.load("text", options=@core.Options(attributes~))
   debug_inspect(doc.attr("toc"), content="Some(\"\")")
   debug_inspect(doc.attr("sectnums"), content="Some(\"\")")
   debug_inspect(doc.attr("source-highlighter"), content="Some(\"coderay\")")
@@ -351,7 +349,7 @@ test "should accept values containing spaces in attributes string" {
   let attributes = @asciidoctor.parse_attributes_option(
     "idprefix idseparator=-   note-caption=Note\\ to\\\tself toc",
   )
-  let doc = @asciidoctor.load("text", options=@core.Options::new(attributes~))
+  let doc = @asciidoctor.load("text", options=@core.Options(attributes~))
   debug_inspect(doc.attr("idprefix"), content="Some(\"\")")
   debug_inspect(doc.attr("idseparator"), content="Some(\"-\")")
   debug_inspect(doc.attr("note-caption"), content="Some(\"Note to\\tself\")")
@@ -362,7 +360,7 @@ test "should accept values containing spaces in attributes string" {
 test "should accept attributes as empty string" {
   let attributes = @asciidoctor.parse_attributes_option("")
   assert_true(attributes.is_empty())
-  let doc = @asciidoctor.load("text", options=@core.Options::new(attributes~))
+  let doc = @asciidoctor.load("text", options=@core.Options(attributes~))
   assert_false(doc.attributes.is_empty())
 }
 
@@ -371,7 +369,7 @@ test "should not expand value of docdir attribute if specified via API" {
   let docdir = "virtual/directory"
   let doc = document_from_string(
     "",
-    options=@core.Options::new(safe=@core.SAFE_SAFE, attributes=[
+    options=@core.Options(safe=@core.SAFE_SAFE, attributes=[
       ("docdir", Str(docdir)),
     ]),
   )
@@ -404,10 +402,7 @@ test "content method on Inline node is aliased to text method" {
 
 ///|
 test "should output timestamps by default" {
-  let doc = document_from_string(
-    "text",
-    options=@core.Options::new(backend="html5"),
-  )
+  let doc = document_from_string("text", options=@core.Options(backend="html5"))
   let result = doc.convert()
   assert_true(doc.has_attr("docdate"))
   assert_false(doc.has_attr("reproducible"))
@@ -418,7 +413,7 @@ test "should output timestamps by default" {
 test "should not output timestamps if reproducible attribute is set in HTML 5" {
   let doc = document_from_string(
     "text",
-    options=@core.Options::new(backend="html5", attributes=[
+    options=@core.Options(backend="html5", attributes=[
       ("reproducible", Str("")),
     ]),
   )
@@ -433,7 +428,7 @@ test "should not output timestamps if reproducible attribute is set in HTML 5" {
 test "should not output meta generator tag in HTML 5 if reproducible attribute is set" {
   let doc = document_from_string(
     "text",
-    options=@core.Options::new(backend="html5", attributes=[
+    options=@core.Options(backend="html5", attributes=[
       ("reproducible", Str("")),
     ]),
   )
@@ -446,7 +441,7 @@ test "should not output meta generator tag in HTML 5 if reproducible attribute i
 test "should not output timestamps if reproducible attribute is set in DocBook" {
   let doc = document_from_string(
     "text",
-    options=@core.Options::new(backend="docbook", attributes=[
+    options=@core.Options(backend="docbook", attributes=[
       ("reproducible", Str("")),
     ]),
   )
@@ -459,7 +454,7 @@ test "should not output timestamps if reproducible attribute is set in DocBook" 
 
 ///|
 test "should not modify options argument" {
-  let options = @core.Options::new(safe=@core.SAFE_SAFE)
+  let options = @core.Options(safe=@core.SAFE_SAFE)
   let doc = load_file(fixture_path("sample.adoc"), options~)
   assert_false(physical_equal(options, doc.options()))
 }
@@ -467,7 +462,7 @@ test "should not modify options argument" {
 ///|
 test "should not modify attributes Hash argument" {
   let attributes : Array[(String, @core.AttrVal)] = []
-  let options = @core.Options::new(safe=@core.SAFE_SAFE, attributes~)
+  let options = @core.Options(safe=@core.SAFE_SAFE, attributes~)
   let doc = @asciidoctor.load(sample_adoc, options~)
   assert_true(attributes.is_empty())
   assert_false(physical_equal(attributes, doc.options().attributes))
@@ -497,7 +492,7 @@ test "should be able to restore header attributes after call to convert" {
 test "should track file and line information with blocks if sourcemap option is set" {
   let doc = load_file(
     fixture_path("sample.adoc"),
-    options=@core.Options::new(sourcemap=true),
+    options=@core.Options(sourcemap=true),
   )
   assert_true(doc.source_location is Some(_))
   debug_inspect(doc.file(), content="Some(\"sample.adoc\")")
@@ -545,7 +540,7 @@ test "should track file and line information with blocks if sourcemap option is 
   )
   let doc = load_file(
     fixture_path("main.adoc"),
-    options=@core.Options::new(sourcemap=true, safe=@core.SAFE_SAFE),
+    options=@core.Options(sourcemap=true, safe=@core.SAFE_SAFE),
   )
   let section_1 = doc.sections()[0]
   debug_inspect(section_1.title(), content="Some(\"Chapter A\")")
@@ -557,7 +552,7 @@ test "should track file and line information with blocks if sourcemap option is 
 test "should track file and line information on list items if sourcemap option is set" {
   let doc = load_file(
     fixture_path("lists.adoc"),
-    options=@core.Options::new(sourcemap=true),
+    options=@core.Options(sourcemap=true),
   )
   let first_section = doc.blocks[1]
   let check = fn(idx : Int32) -> (Int32?, Array[Int32]) {
@@ -602,10 +597,7 @@ test "should assign incorrect lineno for paragraph inside a conditional preproce
     #|
     #|after
     #|
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(sourcemap=true),
-  )
+  let doc = document_from_string(input, options=@core.Options(sourcemap=true))
   // FIXME (upstream) the second line number should be 6 instead of 7
   debug_inspect(linenos(doc.find_by(context=Paragraph)), content="[3, 7, 9]")
 }
@@ -624,10 +616,7 @@ test "should assign correct lineno for paragraph inside a conditional preprocess
     #|after
     #|
   @core.compliance.underline_style_section_titles = false
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(sourcemap=true),
-  )
+  let doc = document_from_string(input, options=@core.Options(sourcemap=true))
   @core.compliance.underline_style_section_titles = true
   debug_inspect(linenos(doc.find_by(context=Paragraph)), content="[3, 6, 9]")
 }
@@ -646,10 +635,7 @@ test "should assign correct lineno for multi-line paragraph inside a conditional
     #|
     #|after
     #|
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(sourcemap=true),
-  )
+  let doc = document_from_string(input, options=@core.Options(sourcemap=true))
   debug_inspect(linenos(doc.find_by(context=Paragraph)), content="[3, 6, 10]")
 }
 
@@ -666,10 +652,7 @@ test "should assign correct source location to blocks that follow a detached lis
     #|sidebar outside list
     #|****
     #|
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(sourcemap=true),
-  )
+  let doc = document_from_string(input, options=@core.Options(sourcemap=true))
   debug_inspect(linenos(doc.find_by(context=Paragraph)), content="[5, 8]")
 }
 
@@ -684,10 +667,7 @@ test "should assign correct source location if section occurs on last line of in
     #|
     #|== Section B
     #|
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(sourcemap=true),
-  )
+  let doc = document_from_string(input, options=@core.Options(sourcemap=true))
   debug_inspect(linenos(doc.find_by(context=Section)), content="[1, 3, 7]")
 }
 
@@ -695,7 +675,7 @@ test "should assign correct source location if section occurs on last line of in
 test "should allow sourcemap option on document to be modified before document is parsed" {
   let doc = load_file(
     fixture_path("sample.adoc"),
-    options=@core.Options::new(parse=false),
+    options=@core.Options(parse=false),
   )
   doc.set_sourcemap(true)
   assert_false(doc.is_parsed())
@@ -1205,7 +1185,7 @@ fn custom_highlighter_factory(
 
 ///|
 test "can disable syntax highlighter by setting value to nil in :syntax_highlighters option" {
-  let options = @core.Options::new(safe=@core.SAFE_SAFE, attributes=[
+  let options = @core.Options(safe=@core.SAFE_SAFE, attributes=[
     ("source-highlighter", Str("highlight.js")),
   ])
   options.syntax_highlighter_factory = Some(
@@ -1225,7 +1205,7 @@ let source_ruby_input : String =
 
 ///|
 test "can substitute a custom syntax highlighter factory instance using the :syntax_highlighter_factory option" {
-  let options = @core.Options::new(safe=@core.SAFE_SAFE, attributes=[
+  let options = @core.Options(safe=@core.SAFE_SAFE, attributes=[
     ("source-highlighter", Str("github")),
   ])
   options.syntax_highlighter_factory = Some(
@@ -1238,7 +1218,7 @@ test "can substitute a custom syntax highlighter factory instance using the :syn
 
 ///|
 test "can substitute an extended syntax highlighter factory implementation using the :syntax_highlighters option" {
-  let options = @core.Options::new(safe=@core.SAFE_SAFE, attributes=[
+  let options = @core.Options(safe=@core.SAFE_SAFE, attributes=[
     ("source-highlighter", Str("coderay")),
   ])
   options.syntax_highlighter_factory = Some((_, backend, doc) => {
@@ -1258,7 +1238,7 @@ test "can substitute an extended syntax highlighter factory implementation using
 test "should set outfilesuffix to match file extension of target file" {
   let doc = @asciidoctor.load(
     "{outfilesuffix}",
-    options=@core.Options::new(to_file="result.htm"),
+    options=@core.Options(to_file="result.htm"),
   )
   assert_true(doc.convert().contains("<p>.htm</p>"))
 }
@@ -1296,7 +1276,7 @@ impl @core.SyntaxHighlighter for FixedHighlighter with fn highlight(
 
 ///|
 test "can override syntax highlighter using syntax_highlighters option" {
-  let options = @core.Options::new(safe=@core.SAFE_SAFE, attributes=[
+  let options = @core.Options(safe=@core.SAFE_SAFE, attributes=[
     ("source-highlighter", Str("coderay")),
   ])
   options.syntax_highlighter_factory = Some((name, backend, doc) => {
@@ -1638,7 +1618,7 @@ test "should return nil if safe mode name not recognized" {
 test "xref using angled bracket syntax with explicit hash" {
   let doc = document_from_string(
     "<<#tigers>>",
-    options=@core.Options::new(standalone=false),
+    options=@core.Options(standalone=false),
   )
   doc.register_ref(
     "tigers",
@@ -1659,7 +1639,7 @@ test "xref using angled bracket syntax with explicit hash" {
 test "xref using macro syntax with explicit hash" {
   let doc = document_from_string(
     "xref:#tigers[]",
-    options=@core.Options::new(standalone=false),
+    options=@core.Options(standalone=false),
   )
   doc.register_ref(
     "tigers",
@@ -1681,7 +1661,7 @@ test "xref using angled bracket syntax with path which has been included in this
   let (output, messages) = @core.with_memory_logger(() => {
     let doc = document_from_string(
       "<<tigers#about,About Tigers>>",
-      options=@core.Options::new(standalone=false),
+      options=@core.Options(standalone=false),
     )
     doc.catalog().includes["tigers"] = true
     doc.convert()
@@ -1707,7 +1687,7 @@ test "xref using angled bracket syntax with nested path which has been included 
   let (output, messages) = @core.with_memory_logger(() => {
     let doc = document_from_string(
       "<<part1/tigers#about,About Tigers>>",
-      options=@core.Options::new(standalone=false),
+      options=@core.Options(standalone=false),
     )
     doc.catalog().includes["part1/tigers"] = true
     doc.convert()
@@ -1732,7 +1712,7 @@ test "xref using angled bracket syntax with nested path which has been included 
 test "id and role assigned to ulist item in model are transmitted to output" {
   let doc = document_from_string(
     "* one\n* two\n* three\n",
-    options=@core.Options::new(standalone=false),
+    options=@core.Options(standalone=false),
   )
   let item_0 = doc.blocks[0].items()[0]
   item_0.set_id(Some("one"))
@@ -1746,7 +1726,7 @@ test "id and role assigned to ulist item in model are transmitted to output" {
 test "id and role assigned to olist item in model are transmitted to output" {
   let doc = document_from_string(
     ". one\n. two\n. three\n",
-    options=@core.Options::new(standalone=false),
+    options=@core.Options(standalone=false),
   )
   let item_0 = doc.blocks[0].items()[0]
   item_0.set_id(Some("one"))
@@ -1758,7 +1738,7 @@ test "id and role assigned to olist item in model are transmitted to output" {
 
 ///|
 test "should not crash if explicit width on SVG image block is an integer" {
-  let vfs = @core.MemoryVfs::new(cwd="/project/test")
+  let vfs = @core.MemoryVfs(cwd="/project/test")
   vfs.add_text(
     "/project/test/fixtures/circle.svg",
     (
@@ -1776,7 +1756,7 @@ test "should not crash if explicit width on SVG image block is an integer" {
   )
   let doc = document_from_string(
     ":imagesdir: fixtures\n\nimage::circle.svg[Circle,opts=inline]\n",
-    options=@core.Options::new(safe=@core.SAFE_SERVER, standalone=false, vfs~, attributes=[
+    options=@core.Options(safe=@core.SAFE_SERVER, standalone=false, vfs~, attributes=[
       ("docdir", Str("/project/test")),
     ]),
   )
@@ -1810,7 +1790,7 @@ test "should allow sections to be renumbered using numeral or deprecated number 
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(attributes=[("sectnums", Str(""))]),
+    options=@core.Options(attributes=[("sectnums", Str(""))]),
   )
   for sect in doc.sections() {
     let numeral = sect.numeral.unwrap()
@@ -1849,7 +1829,7 @@ test "set_attr should set header attribute in loaded document" {
     #|
   let doc = @asciidoctor.load(
     input,
-    options=@core.Options::new(attributes=[("uri", Str("https://github.com"))]),
+    options=@core.Options(attributes=[("uri", Str("https://github.com"))]),
   )
   doc.set_attr("uri", value=Str("https://google.com")) |> ignore
   inspect(
@@ -1870,7 +1850,7 @@ test "set_attr should set header attribute in loaded document" {
 test "backend attributes defined in document options overrides backend attribute in document" {
   let doc = document_from_string(
     ":backend: docbook5",
-    options=@core.Options::new(safe=@core.SAFE_SAFE, attributes=[
+    options=@core.Options(safe=@core.SAFE_SAFE, attributes=[
       ("backend", Str("html5")),
     ]),
   )
@@ -1898,7 +1878,7 @@ test "can only access a positional attribute from the attributes hash" {
 test "attr should not retrieve attribute from document if not set on block" {
   let doc = document_from_string(
     "paragraph",
-    options=@core.Options::new(attributes=[("name", Str("value"))]),
+    options=@core.Options(attributes=[("name", Str("value"))]),
   )
   debug_inspect(doc.blocks[0].attr("name"), content="None")
 }
@@ -1907,7 +1887,7 @@ test "attr should not retrieve attribute from document if not set on block" {
 test "attr looks for attribute on document if fallback name is true" {
   let doc = document_from_string(
     "paragraph",
-    options=@core.Options::new(attributes=[("name", Str("value"))]),
+    options=@core.Options(attributes=[("name", Str("value"))]),
   )
   debug_inspect(
     doc.blocks[0].attr("name", inherited=true),
@@ -1919,7 +1899,7 @@ test "attr looks for attribute on document if fallback name is true" {
 test "attr uses fallback name when looking for attribute on document" {
   let doc = document_from_string(
     "paragraph",
-    options=@core.Options::new(attributes=[("alt-name", Str("value"))]),
+    options=@core.Options(attributes=[("alt-name", Str("value"))]),
   )
   debug_inspect(
     doc.blocks[0].attr("name", fallback_name="alt-name"),
@@ -1931,7 +1911,7 @@ test "attr uses fallback name when looking for attribute on document" {
 test "attr? should not check for attribute on document if not set on block" {
   let doc = document_from_string(
     "paragraph",
-    options=@core.Options::new(attributes=[("name", Str("value"))]),
+    options=@core.Options(attributes=[("name", Str("value"))]),
   )
   assert_false(doc.blocks[0].has_attr("name"))
 }
@@ -1940,7 +1920,7 @@ test "attr? should not check for attribute on document if not set on block" {
 test "attr? checks for attribute on document if fallback name is true" {
   let doc = document_from_string(
     "paragraph",
-    options=@core.Options::new(attributes=[("name", Str("value"))]),
+    options=@core.Options(attributes=[("name", Str("value"))]),
   )
   assert_true(doc.blocks[0].has_attr("name", inherited=true))
 }
@@ -1995,7 +1975,7 @@ test "set_attribute should set attribute if key is not locked" {
 ///|
 test "set_attribute should not set key if key is locked" {
   let doc = empty_document(
-    options=@core.Options::new(attributes=[("foo", Str("bar"))]),
+    options=@core.Options(attributes=[("foo", Str("bar"))]),
   )
   debug_inspect(doc.attr("foo"), content="Some(\"bar\")")
   debug_inspect(doc.set_attribute("foo", value="baz"), content="None")
@@ -2005,7 +1985,7 @@ test "set_attribute should not set key if key is locked" {
 ///|
 test "set_attribute should update backend attributes" {
   let doc = empty_document(
-    options=@core.Options::new(attributes=[("backend", Str("html5@"))]),
+    options=@core.Options(attributes=[("backend", Str("html5@"))]),
   )
   debug_inspect(doc.attr("backend-html5"), content="Some(\"\")")
   assert_true(doc.set_attribute("backend", value="docbook5") is Some(_))
@@ -2043,7 +2023,7 @@ test "verify toc attribute matrix" {
         (k, @core.AttrVal::Str(v))
       })
       .collect()
-    let doc = document_from_string("", options=@core.Options::new(attributes~))
+    let doc = document_from_string("", options=@core.Options(attributes~))
     let actual = (
       doc.attr("toc"),
       doc.attr("toc-position"),

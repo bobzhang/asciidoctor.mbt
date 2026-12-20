@@ -79,11 +79,11 @@ priv struct Session {
 }
 
 ///|
-fn Session::new() -> Session {
+fn Session::Session() -> Session {
   let registration = registration.val
   {
     scratch: 0,
-    index: IndexCatalog::new(),
+    index: IndexCatalog(),
     rendered_footnotes: 0,
     footnote_labels: Map([]),
     catalog: registration.catalog,
@@ -143,7 +143,7 @@ let registration : Ref[Registration] = {
 ///|
 /// The session of the document being converted (a placeholder until a
 /// document is).
-let active_session : Ref[Session] = { val: Session::new(), }
+let active_session : Ref[Session] = { val: Session(), }
 
 ///|
 /// The session of the document being converted.
@@ -212,7 +212,7 @@ pub fn register(
   @core.register_converter(["pdf"], fn(_backend, _htmlsyntax, _doc) {
     // a new document: its own session (nested documents share their
     // parent's converter, and so its session)
-    let state = Session::new()
+    let state = Session()
     activate(state)
     ({ resolving_xref: false, session: state, } : InlineConverter)
   })

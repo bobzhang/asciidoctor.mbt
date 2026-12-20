@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Diff` (lexers/diff.rb): unified diffs and patches.
 pub fn diff(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("diff", options~)
+  let lx = Lexer("diff", options~)
   lx.state("root", fn(s) {
     s.rule("^ .*$\\n?", "Text")
     s.rule("^---$\\n?", "Punctuation")

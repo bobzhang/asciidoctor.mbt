@@ -67,7 +67,7 @@ struct FsVfs {
 
 ///|
 /// Creates a VFS rooted at the current working directory.
-pub fn FsVfs::new(cwd? : String, home? : String) -> FsVfs {
+pub fn FsVfs::FsVfs(cwd? : String, home? : String) -> FsVfs {
   let working_dir = match cwd {
     Some(c) => c
     None => @env.current_dir().unwrap_or("/")

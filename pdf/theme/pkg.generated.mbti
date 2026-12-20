@@ -66,11 +66,12 @@ pub(all) struct Files {
   cwd : String
   home : String
 }
-pub fn Files::new(read? : (String) -> String?, cwd? : String, home? : String) -> Self
+pub fn Files::Files(read? : (String) -> String?, cwd? : String, home? : String) -> Self
 
 pub struct Theme {
   table : Map[String, Value]
 }
+pub fn Theme::Theme() -> Self
 #alias("_[_]")
 pub fn Theme::at(Self, String) -> Value
 pub fn Theme::copy(Self) -> Self
@@ -79,7 +80,6 @@ pub fn Theme::dump(Self) -> String
 pub fn Theme::get(Self, String) -> Value?
 pub fn Theme::has(Self, String) -> Bool
 pub fn Theme::keys(Self) -> Array[String]
-pub fn Theme::new() -> Self
 #alias("_[_]=_")
 pub fn Theme::set(Self, String, Value) -> Unit
 pub fn Theme::set_dir(Self, String) -> Unit

@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Protobuf` (lexers/protobuf.rb).
 pub fn protobuf(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("protobuf", options~)
+  let lx = Lexer("protobuf", options~)
   let kw = "\\b(ctype|default|extensions|import|max|oneof|option|optional|packed|repeated|required|returns|rpc|to)\\b"
   let datatype = "\\b(bool|bytes|double|fixed32|fixed64|float|int32|int64|sfixed32|sfixed64|sint32|sint64|string|uint32|uint64)\\b"
   lx.state("root", fn(s) {

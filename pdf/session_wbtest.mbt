@@ -3,7 +3,7 @@
 fn load_pdf(text : String) -> @core.Node {
   @asciidoctor.load(
     text,
-    options=@core.Options::new(backend="pdf", standalone=true, attributes=[
+    options=@core.Options(backend="pdf", standalone=true, attributes=[
       ("reproducible", Str("")),
     ]),
   )
@@ -141,7 +141,7 @@ test "icon fonts are loaded for icons=font set in the body" {
   // (safe mode, so that the document may set `icons`)
   let doc = @asciidoctor.load(
     "= Title\n\n:icons: font\n\nicon:heart[] text\n",
-    options=@core.Options::new(backend="pdf", standalone=true, safe=1, attributes=[
+    options=@core.Options(backend="pdf", standalone=true, safe=1, attributes=[
       ("reproducible", Str("")),
     ]),
   )
@@ -157,7 +157,7 @@ test "a document keeps the icon fonts registered when it was loaded" {
   let load_icons = () => {
     @asciidoctor.load(
       "icon:heart[]\n",
-      options=@core.Options::new(backend="pdf", standalone=true, attributes=[
+      options=@core.Options(backend="pdf", standalone=true, attributes=[
         ("reproducible", Str("")),
         ("icons", Str("font")),
       ]),

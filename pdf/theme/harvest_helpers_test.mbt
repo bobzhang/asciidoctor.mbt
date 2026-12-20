@@ -15,11 +15,7 @@ fn check_case(
   for f in files {
     map[f.0] = f.1
   }
-  let fs = @theme.Files::new(
-    read=path => map.get(path),
-    cwd="/work",
-    home="/home",
-  )
+  let fs = @theme.Files(read=path => map.get(path), cwd="/work", home="/home")
   @theme.clear_warnings()
   let arg = (i : Int32) => args.get(i).unwrap_or(None)
   let result = try {

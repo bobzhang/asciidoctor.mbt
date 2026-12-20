@@ -38,7 +38,7 @@ let shell_builtins : String = alt(
 ///|
 /// Rouge's `Shell` (lexers/shell.rb): sh, bash, zsh and ksh.
 pub fn shell(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("shell", options~)
+  let lx = Lexer("shell", options~)
   // the terminator of the heredoc being lexed (escaped)
   let mut heredocstr = ""
   lx.state("basic", fn(s) {

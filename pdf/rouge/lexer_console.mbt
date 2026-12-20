@@ -110,7 +110,7 @@ fn console_output_default() -> Lexer {
 /// (whether a line starting with `#` is a comment rather than a prompt)
 /// and `error` (the strings that start an error message).
 pub fn console(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("console", options~)
+  let lx = Lexer("console", options~)
   let prompt = ruby_split_commas(lx.list_option("prompt").unwrap_or([]))
   let lang = match lx.options.get("lang") {
     Some(_) => lx.lexer_option("lang")

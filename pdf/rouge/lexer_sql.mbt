@@ -95,7 +95,7 @@ let sql_keywords_type : Set[String] = word_set(
 ///|
 /// Rouge's `SQL` (lexers/sql.rb).
 pub fn sql(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("sql", options~)
+  let lx = Lexer("sql", options~)
   lx.state("root", fn(s) {
     s.rule("\\s+", "Text", flags="m")
     s.rule("--.*", "Comment.Single")

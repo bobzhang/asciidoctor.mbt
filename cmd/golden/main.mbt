@@ -137,7 +137,7 @@ fn build_options(
   vfs : RecordVfs,
   opts : Map[String, Json],
 ) -> @core.Options raise Unsupported {
-  let o = @core.Options::new()
+  let o = @core.Options()
   o.vfs = Some(vfs)
   for k, v in opts {
     // Ruby objects the replay can ignore: the logger in effect is captured as
@@ -208,7 +208,7 @@ priv struct Stats {
 }
 
 ///|
-fn Stats::new() -> Stats {
+fn Stats::Stats() -> Stats {
   {
     records: 0,
     skipped: 0,
@@ -607,7 +607,7 @@ async fn main_async() -> Unit {
   let cwd = @fs.realpath(".")
   // resolve symlinks so worktrees that link .repos see the same paths
   let root = @fs.realpath("\{cwd}/.repos/asciidoctor")
-  let fixtures = @core.MemoryVfs::new(cwd=root, home=fake_home)
+  let fixtures = @core.MemoryVfs(cwd=root, home=fake_home)
   load_dir(fixtures, "\{root}/test/fixtures")
   let running_all = files.is_empty() && filter is None && only < 0
   if files.is_empty() {
@@ -620,12 +620,12 @@ async fn main_async() -> Unit {
     }
   }
   let ctx = { fixtures, verbose, trace, }
-  let total = Stats::new()
+  let total = Stats()
   // number of records in each file (for the coverage check)
   let counts : Array[(String, Int32)] = []
   for file in files {
     let text = @fs.read_file(file).text()
-    let stats = Stats::new()
+    let stats = Stats()
     let per_test : Map[String, Int32] = Map([])
     let mut rec_idx = -1
     for lineno, line in text.split("\n").collect() {

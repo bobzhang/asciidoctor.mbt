@@ -53,7 +53,7 @@ fn safe_options(
   standalone? : Bool,
   base_dir? : String,
 ) -> @core.Options {
-  @core.Options::new(safe~, attributes~, standalone?, base_dir?)
+  @core.Options(safe~, attributes~, standalone?, base_dir?)
 }
 
 ///|
@@ -105,7 +105,7 @@ async test "fixpoint exhaustion raises with the unresolved paths" {
     write_nested_includes(dir)
     let text = read_text("\{dir}/main.adoc")
     let run = async fn(max_rounds : Int32) -> String {
-      let vfs = @io.FsVfs::new()
+      let vfs = @io.FsVfs()
       let opts = safe_options(base_dir=dir)
       opts.vfs = Some(vfs)
       @io.run_with_files(
@@ -556,7 +556,7 @@ async test "a missing converter raises before anything is written" {
     assert_false(@fs.exists("\{dir}/out"))
     // the backend option, and conversion from a string
     let msg = try
-      @io.convert("content", options=@core.Options::new(backend="nope"))
+      @io.convert("content", options=@core.Options(backend="nope"))
     catch {
       e => Show::to_string(e)
     } noraise {
@@ -574,7 +574,7 @@ async test "a conversion error raises after the target directory is created" {
     let msg = try
       @io.convert(
         "= Title\n:backend: manpage\n\ntext",
-        options=@core.Options::new(safe=@core.SAFE_UNSAFE, base_dir=dir),
+        options=@core.Options(safe=@core.SAFE_UNSAFE, base_dir=dir),
         destination=File("\{dir}/man/main.1"),
         mkdirs=true,
       )
@@ -646,7 +646,7 @@ async test "a man page gets a .so page for each alternate name" {
       "\{dir}/cmd.adoc",
       "= cmd(8)\n:doctype: manpage\n\n== NAME\n\ncmd, alt-one, alt-two - does things\n\n== SYNOPSIS\n\n*cmd*\n",
     )
-    let options = @core.Options::new(backend="manpage", base_dir=dir)
+    let options = @core.Options(backend="manpage", base_dir=dir)
     @io.convert_file("\{dir}/cmd.adoc", options~) |> ignore
     inspect(
       listing(dir),
@@ -684,8 +684,8 @@ async test "timings record every phase" {
       ticks.val += 1.0
       ticks.val
     }
-    let timings = @core.Timings::new(clock)
-    let options = @core.Options::new(base_dir=dir, timings~)
+    let timings = @core.Timings(clock)
+    let options = @core.Options(base_dir=dir, timings~)
     @io.convert_file("\{dir}/main.adoc", options~) |> ignore
     assert_true(@fs.exists("\{dir}/main.html"))
     // reading the file counts toward the read phase, as in Ruby
@@ -694,14 +694,13 @@ async test "timings record every phase" {
     assert_true(timings.convert() is Some(_))
     assert_true(timings.write() is Some(_))
     // from a string, without writing
-    let timings = @core.Timings::new(clock)
-    @io.convert("content", options=@core.Options::new(timings~)) |> ignore
+    let timings = @core.Timings(clock)
+    @io.convert("content", options=@core.Options(timings~)) |> ignore
     assert_true(timings.read_parse_convert() is Some(_))
     assert_true(timings.write() is None)
     // load_file records read and parse
-    let timings = @core.Timings::new(clock)
-    @io.load_file("\{dir}/main.adoc", options=@core.Options::new(timings~))
-    |> ignore
+    let timings = @core.Timings(clock)
+    @io.load_file("\{dir}/main.adoc", options=@core.Options(timings~)) |> ignore
     assert_true(timings.read() is Some(_))
     assert_true(timings.parse() is Some(_))
     assert_true(timings.convert() is None)

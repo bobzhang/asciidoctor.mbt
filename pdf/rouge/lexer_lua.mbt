@@ -6,7 +6,7 @@
 /// by name (`lua?disabled_modules=...`) never reach them: every builtin
 /// module is highlighted, as here.
 pub fn lua(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("lua", options~)
+  let lx = Lexer("lua", options~)
   let builtins : Set[String] = Set([])
   for entry in lua_builtins {
     for f in entry.1 {

@@ -585,7 +585,7 @@ fn Inspector::text_runs(
 }
 
 ///|
-fn Inspector::new(doc : @pdflite.PdfDocument) -> Inspector raise {
+fn Inspector::Inspector(doc : @pdflite.PdfDocument) -> Inspector raise {
   let numbers = doc.page_reference_numbers()
   let page_index : Map[Int32, Int32] = Map([])
   for i, n in numbers {
@@ -961,7 +961,7 @@ fn mutate(bytes : Bytes, kind : String) -> Bytes raise {
   let doc = @pdflite.pdf_decompress_pdf(
     @pdflite.pdf_read_document_from_bytes(bytes),
   )
-  let self = Inspector::new(doc)
+  let self = Inspector(doc)
   let pages = doc.pages_of_pagetree()
   let set_ops = fn(index : Int32, ops : Array[@content.PdfContentOp]) raise {
     pages[index] = {
@@ -1404,7 +1404,7 @@ async fn main_async() -> Unit {
       let doc = @pdflite.pdf_decompress_pdf(
         @pdflite.pdf_read_document_from_bytes(bytes),
       )
-      let json = Inspector::new(doc).info()
+      let json = Inspector(doc).info()
       @stdio.stdout.write(json.stringify() + "\n")
     }
     "content" if args.length() == 4 => {
@@ -1412,7 +1412,7 @@ async fn main_async() -> Unit {
       let doc = @pdflite.pdf_decompress_pdf(
         @pdflite.pdf_read_document_from_bytes(bytes),
       )
-      let inspector = Inspector::new(doc)
+      let inspector = Inspector(doc)
       let index = @string.parse_int(args[3]) - 1
       guard doc.pages_of_pagetree().get(index) is Some(page) else {
         fail("no page \{args[3]}")
@@ -1424,7 +1424,7 @@ async fn main_async() -> Unit {
       let doc = @pdflite.pdf_decompress_pdf(
         @pdflite.pdf_read_document_from_bytes(bytes),
       )
-      guard Inspector::new(doc).font_file(args[3]) is Some(font) else {
+      guard Inspector(doc).font_file(args[3]) is Some(font) else {
         fail("no embedded font \{args[3]}")
       }
       @fs.write_file(args[4], font, create_mode=CreateOrTruncate)

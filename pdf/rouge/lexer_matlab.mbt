@@ -12,7 +12,7 @@ let matlab_keywords : Set[String] = word_set(
 /// Rouge's `Matlab` (lexers/matlab.rb). Shell escapes (`!command`) go to
 /// the shell lexer (plain text while it is not ported).
 pub fn matlab(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("matlab", options~)
+  let lx = Lexer("matlab", options~)
   lx.state("root", fn(s) {
     s.rule("\\s+", "Text", flags="m") // Whitespace
     s.rule("[{]%.*?%[}]", "Comment.Multiline", flags="m")

@@ -96,7 +96,7 @@ fn reader_init(cursor : Cursor?) -> (String?, String, String, Int32) {
 
 ///|
 /// Creates a reader over `data` (lines without line terminators).
-pub fn Reader::new(
+pub fn Reader::Reader(
   data : Array[String],
   cursor? : Cursor,
   normalize~ : Bool = false,
@@ -135,7 +135,7 @@ fn Reader::new_marked(
   marks : Array[Bool],
   cursor? : Cursor,
 ) -> Reader {
-  let r = Reader::new(data, cursor?)
+  let r = Reader(data, cursor?)
   if marks.iter().any(m => m) {
     let m = marks.copy()
     m.rev_in_place()
@@ -168,7 +168,7 @@ fn Reader::unshift_marked(self : Reader, line : String, mark : Bool) -> Unit {
 ///|
 /// Creates a reader from a string (Ruby `Reader.new str`: chomp + split on LF).
 pub fn Reader::from_string(data : String, cursor? : Cursor) -> Reader {
-  Reader::new(@rb.split(@rb.chomp(data), "\n", limit=-1), cursor?)
+  Reader(@rb.split(@rb.chomp(data), "\n", limit=-1), cursor?)
 }
 
 ///|
@@ -739,12 +739,12 @@ fn Reader::unshift_all(self : Reader, lines : Array[String]) -> Unit {
 
 ///|
 pub fn Reader::cursor(self : Reader) -> Cursor {
-  Cursor::new(file?=self.file, dir=self.dir, path=self.path, lineno=self.lineno)
+  Cursor(file?=self.file, dir=self.dir, path=self.path, lineno=self.lineno)
 }
 
 ///|
 pub fn Reader::cursor_at_line(self : Reader, lineno : Int32) -> Cursor {
-  Cursor::new(file?=self.file, dir=self.dir, path=self.path, lineno~)
+  Cursor(file?=self.file, dir=self.dir, path=self.path, lineno~)
 }
 
 ///|
@@ -764,7 +764,7 @@ pub fn Reader::cursor_before_mark(self : Reader) -> Cursor {
       c
     }
     None =>
-      Cursor::new(
+      Cursor(
         file?=self.file,
         dir=self.dir,
         path=self.path,
@@ -775,12 +775,7 @@ pub fn Reader::cursor_before_mark(self : Reader) -> Cursor {
 
 ///|
 pub fn Reader::cursor_at_prev_line(self : Reader) -> Cursor {
-  Cursor::new(
-    file?=self.file,
-    dir=self.dir,
-    path=self.path,
-    lineno=self.lineno - 1,
-  )
+  Cursor(file?=self.file, dir=self.dir, path=self.path, lineno=self.lineno - 1)
 }
 
 ///|
@@ -1712,7 +1707,7 @@ fn Reader::create_include_cursor(
   path : String,
   lineno : Int32,
 ) -> Cursor {
-  Cursor::new(file~, dir=dirname(file), path~, lineno~)
+  Cursor(file~, dir=dirname(file), path~, lineno~)
 }
 
 ///|

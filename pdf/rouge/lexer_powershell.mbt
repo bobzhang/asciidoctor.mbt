@@ -71,7 +71,7 @@ let powershell_multiline_keywords : String = alt(
 ///|
 /// Rouge's `Powershell` (lexers/powershell.rb).
 pub fn powershell(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("powershell", options~)
+  let lx = Lexer("powershell", options~)
   lx.state("variable", fn(s) {
     s.rule(powershell_auto_vars, "Name.Builtin.Pseudo")
     s.call("(\\$)(?:(\\w+)(:))?(\\w+|\\{(?:[^`]|`.)+?\\})", fn(lx, _) {

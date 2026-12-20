@@ -43,7 +43,7 @@ fn php_all_builtins() -> Set[String] {
 /// `funcnamehighlighting` (default true), `disabledmodules` (builtin
 /// modules not to highlight).
 pub fn php(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("php", options~)
+  let lx = Lexer("php", options~)
   // true, false, or None to guess
   let start_inline = match lx.options.get("start_inline") {
     Some(v) => Some(option_bool(v))

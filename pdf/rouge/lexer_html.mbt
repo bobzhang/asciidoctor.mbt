@@ -28,7 +28,7 @@ priv struct HtmlVars {
 ///|
 /// Rouge's `HTML` (lexers/html.rb).
 pub fn html(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("html", options~)
+  let lx = Lexer("html", options~)
   ignore(html_states(lx))
   lx
 }

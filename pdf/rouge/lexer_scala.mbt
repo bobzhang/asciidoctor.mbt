@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Scala` (lexers/scala.rb).
 pub fn scala(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("scala", options~)
+  let lx = Lexer("scala", options~)
   // As documented in the ENBF section of the scala specification
   // http://www.scala-lang.org/docu/files/ScalaReference.pdf
   let whitespace = rx("\\p{Space}")

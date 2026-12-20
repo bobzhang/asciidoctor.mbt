@@ -14,7 +14,7 @@ let sample_data : Array[String] = ["first line", "second line", "third line"]
 
 ///|
 fn fixtures_vfs() -> @core.MemoryVfs {
-  let vfs = @core.MemoryVfs::new(cwd="/asciidoctor")
+  let vfs = @core.MemoryVfs(cwd="/asciidoctor")
   let add = fn(name : String, text : String) {
     vfs.add_text("\{fixturesdir}/\{name}", text)
   }
@@ -312,7 +312,7 @@ fn new_doc(
 ) -> @core.Node {
   @core.new_document(
     Some(@core.prepare_source_string(input)),
-    @core.Options::new(
+    @core.Options(
       attributes~,
       safe?,
       base_dir?,
@@ -351,7 +351,7 @@ fn empty_safe_document(
 ) -> @core.Node {
   @core.new_document(
     Some([]),
-    @core.Options::new(
+    @core.Options(
       attributes~,
       safe=@core.SAFE_SAFE,
       base_dir=testdir,
@@ -404,7 +404,7 @@ fn lines_of(text : String) -> Array[String] {
 
 ///|
 test "should prepare lines from Array data" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   assert_eq(reader.lines(), sample_data)
 }
 
@@ -423,16 +423,13 @@ test "should prepare lines from String data with trailing newline" {
 ///|
 test "should remove UTF-8 BOM from first line of String data" {
   let data = "\u{FEFF}" + sample_data.join("\n")
-  let reader = @core.Reader::new(
-    @core.prepare_source_string(data),
-    normalize=true,
-  )
+  let reader = @core.Reader(@core.prepare_source_string(data), normalize=true)
   inspect(reader.lines()[0], content="first line")
   assert_eq(reader.lines(), sample_data)
   // the same data read from bytes
   let bytes = @utf8.encode(data)
   inspect(bytes[0:3], content="b\"\\xef\\xbb\\xbf\"")
-  let reader = @core.Reader::new(
+  let reader = @core.Reader(
     @core.prepare_source_string(@core.decode_text(bytes)),
     normalize=true,
   )
@@ -443,7 +440,7 @@ test "should remove UTF-8 BOM from first line of String data" {
 test "should remove UTF-8 BOM from first line of Array data" {
   let data = sample_data.copy()
   data[0] = "\u{FEFF}" + data[0]
-  let reader = @core.Reader::new(data, normalize=true)
+  let reader = @core.Reader(data, normalize=true)
   inspect(reader.lines()[0], content="first line")
   assert_eq(reader.lines(), sample_data)
 }
@@ -468,7 +465,7 @@ fn utf16_bytes(s : String, big_endian~ : Bool) -> Bytes {
 test "should encode UTF-16LE string to UTF-8 when BOM is found" {
   let data = utf16_bytes("\u{FEFF}" + sample_data.join("\n"), big_endian=false)
   inspect(data[0:2], content="b\"\\xff\\xfe\"")
-  let reader = @core.Reader::new(
+  let reader = @core.Reader(
     @core.prepare_source_string(@core.decode_text(data)),
     normalize=true,
   )
@@ -480,7 +477,7 @@ test "should encode UTF-16LE string to UTF-8 when BOM is found" {
 test "should encode UTF-16BE string to UTF-8 when BOM is found" {
   let data = utf16_bytes("\u{FEFF}" + sample_data.join("\n"), big_endian=true)
   inspect(data[0:2], content="b\"\\xfe\\xff\"")
-  let reader = @core.Reader::new(
+  let reader = @core.Reader(
     @core.prepare_source_string(@core.decode_text(data)),
     normalize=true,
   )
@@ -493,37 +490,37 @@ test "should encode UTF-16BE string to UTF-8 when BOM is found" {
 
 ///|
 test "has_more_lines? should return false with empty data" {
-  assert_false(@core.Reader::new([]).has_more_lines())
+  assert_false(@core.Reader([]).has_more_lines())
 }
 
 ///|
 test "empty? should return true with empty data" {
-  assert_true(@core.Reader::new([]).is_empty())
+  assert_true(@core.Reader([]).is_empty())
 }
 
 ///|
 test "next_line_empty? should return true with empty data" {
-  assert_true(@core.Reader::new([]).next_line_empty())
+  assert_true(@core.Reader([]).next_line_empty())
 }
 
 ///|
 test "peek_line should return nil with empty data" {
-  debug_inspect(@core.Reader::new([]).peek_line(), content="None")
+  debug_inspect(@core.Reader([]).peek_line(), content="None")
 }
 
 ///|
 test "peek_lines should return empty Array with empty data" {
-  debug_inspect(@core.Reader::new([]).peek_lines(num=1), content="[]")
+  debug_inspect(@core.Reader([]).peek_lines(num=1), content="[]")
 }
 
 ///|
 test "read_line should return nil with empty data" {
-  debug_inspect(@core.Reader::new([]).read_line(), content="None")
+  debug_inspect(@core.Reader([]).read_line(), content="None")
 }
 
 ///|
 test "read_lines should return empty Array with empty data" {
-  debug_inspect(@core.Reader::new([]).read_lines(), content="[]")
+  debug_inspect(@core.Reader([]).read_lines(), content="[]")
 }
 
 // ---------------------------------------------------------------------------
@@ -531,33 +528,33 @@ test "read_lines should return empty Array with empty data" {
 
 ///|
 test "has_more_lines? should return true if there are lines remaining" {
-  assert_true(@core.Reader::new(sample_data).has_more_lines())
+  assert_true(@core.Reader(sample_data).has_more_lines())
 }
 
 ///|
 test "empty? should return false if there are lines remaining" {
-  assert_false(@core.Reader::new(sample_data).is_empty())
+  assert_false(@core.Reader(sample_data).is_empty())
 }
 
 ///|
 test "next_line_empty? should return false if next line is not blank" {
-  assert_false(@core.Reader::new(sample_data).next_line_empty())
+  assert_false(@core.Reader(sample_data).next_line_empty())
 }
 
 ///|
 test "next_line_empty? should return true if next line is blank" {
-  assert_true(@core.Reader::new(["", "second line"]).next_line_empty())
+  assert_true(@core.Reader(["", "second line"]).next_line_empty())
 }
 
 ///|
 test "peek_line should return next line if there are lines remaining" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   debug_inspect(reader.peek_line(), content="Some(\"first line\")")
 }
 
 ///|
 test "peek_line should not consume line or increment line number" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   debug_inspect(reader.peek_line(), content="Some(\"first line\")")
   debug_inspect(reader.peek_line(), content="Some(\"first line\")")
   inspect(reader.lineno(), content="1")
@@ -565,7 +562,7 @@ test "peek_line should not consume line or increment line number" {
 
 ///|
 test "peek_line should return next lines if there are lines remaining" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   debug_inspect(
     reader.peek_lines(num=2),
     content="[\"first line\", \"second line\"]",
@@ -574,7 +571,7 @@ test "peek_line should return next lines if there are lines remaining" {
 
 ///|
 test "peek_lines should not consume lines or increment line number" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   debug_inspect(
     reader.peek_lines(num=2),
     content="[\"first line\", \"second line\"]",
@@ -588,21 +585,21 @@ test "peek_lines should not consume lines or increment line number" {
 
 ///|
 test "peek_lines should not increment line number if reader overruns buffer" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   assert_eq(reader.peek_lines(num=sample_data.length() * 2), sample_data)
   inspect(reader.lineno(), content="1")
 }
 
 ///|
 test "peek_lines should peek all lines if no arguments are given" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   assert_eq(reader.peek_lines(), sample_data)
   inspect(reader.lineno(), content="1")
 }
 
 ///|
 test "peek_lines should not invert order of lines" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   assert_eq(reader.lines(), sample_data)
   reader.peek_lines(num=3) |> ignore
   assert_eq(reader.lines(), sample_data)
@@ -610,13 +607,13 @@ test "peek_lines should not invert order of lines" {
 
 ///|
 test "read_line should return next line if there are lines remaining" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   debug_inspect(reader.read_line(), content="Some(\"first line\")")
 }
 
 ///|
 test "read_line should consume next line and increment line number" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   debug_inspect(reader.read_line(), content="Some(\"first line\")")
   debug_inspect(reader.read_line(), content="Some(\"second line\")")
   inspect(reader.lineno(), content="3")
@@ -624,7 +621,7 @@ test "read_line should consume next line and increment line number" {
 
 ///|
 test "advance should consume next line and return a Boolean indicating if a line was consumed" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   assert_true(reader.advance())
   assert_true(reader.advance())
   assert_true(reader.advance())
@@ -633,13 +630,13 @@ test "advance should consume next line and return a Boolean indicating if a line
 
 ///|
 test "read_lines should return all lines" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   assert_eq(reader.read_lines(), sample_data)
 }
 
 ///|
 test "read should return all lines joined as String" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   inspect(
     reader.read(),
     content=(
@@ -652,14 +649,14 @@ test "read should return all lines joined as String" {
 
 ///|
 test "has_more_lines? should return false after read_lines is invoked" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   reader.read_lines() |> ignore
   assert_false(reader.has_more_lines())
 }
 
 ///|
 test "unshift puts line onto Reader as next line to read" {
-  let reader = @core.Reader::new(sample_data, normalize=true)
+  let reader = @core.Reader(sample_data, normalize=true)
   reader.unshift_line("line zero")
   debug_inspect(reader.peek_line(), content="Some(\"line zero\")")
   debug_inspect(reader.read_line(), content="Some(\"line zero\")")
@@ -668,7 +665,7 @@ test "unshift puts line onto Reader as next line to read" {
 
 ///|
 test "terminate should consume all lines and update line number" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   reader.terminate()
   assert_true(reader.is_empty())
   inspect(reader.lineno(), content="4")
@@ -676,28 +673,28 @@ test "terminate should consume all lines and update line number" {
 
 ///|
 test "skip_blank_lines should skip blank lines" {
-  let reader = @core.Reader::new(["", ""] + sample_data)
+  let reader = @core.Reader(["", ""] + sample_data)
   debug_inspect(reader.skip_blank_lines(), content="Some(2)")
   debug_inspect(reader.peek_line(), content="Some(\"first line\")")
 }
 
 ///|
 test "lines should return remaining lines" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   reader.read_line() |> ignore
   debug_inspect(reader.lines(), content="[\"second line\", \"third line\"]")
 }
 
 ///|
 test "source_lines should return copy of original data Array" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   reader.read_lines() |> ignore
   assert_eq(reader.source_lines, sample_data)
 }
 
 ///|
 test "source should return original data Array joined as String" {
-  let reader = @core.Reader::new(sample_data)
+  let reader = @core.Reader(sample_data)
   reader.read_lines() |> ignore
   inspect(
     reader.source(),
@@ -714,9 +711,9 @@ test "source should return original data Array joined as String" {
 
 ///|
 test "cursor.to_s should return file name and line number of current line" {
-  let reader = @core.Reader::new(
+  let reader = @core.Reader(
     sample_data,
-    cursor=@core.Cursor::new(file="sample.adoc"),
+    cursor=@core.Cursor(file="sample.adoc"),
   )
   reader.read_line() |> ignore
   inspect(reader.cursor().line_info(), content="sample.adoc: line 2")
@@ -724,9 +721,9 @@ test "cursor.to_s should return file name and line number of current line" {
 
 ///|
 test "line_info should return file name and line number of current line" {
-  let reader = @core.Reader::new(
+  let reader = @core.Reader(
     sample_data,
-    cursor=@core.Cursor::new(file="sample.adoc"),
+    cursor=@core.Cursor(file="sample.adoc"),
   )
   reader.read_line() |> ignore
   inspect(reader.line_info(), content="sample.adoc: line 2")
@@ -734,9 +731,9 @@ test "line_info should return file name and line number of current line" {
 
 ///|
 test "cursor_at_prev_line should return file name and line number of previous line read" {
-  let reader = @core.Reader::new(
+  let reader = @core.Reader(
     sample_data,
-    cursor=@core.Cursor::new(file="sample.adoc"),
+    cursor=@core.Cursor(file="sample.adoc"),
   )
   reader.read_line() |> ignore
   inspect(
@@ -765,7 +762,7 @@ let block_and_paragraph : Array[String] = [
 test "Read lines until until end" {
   // Ruby: heredoc.lines (each line keeps its LF)
   let lines = ["This is one paragraph.\n", "\n", "This is another paragraph.\n"]
-  let reader = @core.Reader::new(lines, normalize=true)
+  let reader = @core.Reader(lines, normalize=true)
   let result = reader.read_lines_until()
   inspect(result.length(), content="3")
   debug_inspect(
@@ -778,7 +775,7 @@ test "Read lines until until end" {
 
 ///|
 test "Read lines until until blank line" {
-  let reader = @core.Reader::new(lines_of(two_paragraphs), normalize=true)
+  let reader = @core.Reader(lines_of(two_paragraphs), normalize=true)
   let result = reader.read_lines_until(break_on_blank_lines=true)
   debug_inspect(result, content="[\"This is one paragraph.\"]")
   debug_inspect(
@@ -790,7 +787,7 @@ test "Read lines until until blank line" {
 ///|
 test "Read lines until until blank line preserving last line" {
   let lines = ["This is one paragraph.", "", "This is another paragraph."]
-  let reader = @core.Reader::new(lines)
+  let reader = @core.Reader(lines)
   let result = reader.read_lines_until(
     break_on_blank_lines=true,
     preserve_last_line=true,
@@ -801,7 +798,7 @@ test "Read lines until until blank line preserving last line" {
 
 ///|
 test "Read lines until until condition is true" {
-  let reader = @core.Reader::new(block_and_paragraph)
+  let reader = @core.Reader(block_and_paragraph)
   reader.read_line() |> ignore
   let result = reader.read_lines_until(break_if=line => line == "--")
   inspect(result.length(), content="3")
@@ -811,7 +808,7 @@ test "Read lines until until condition is true" {
 
 ///|
 test "Read lines until until condition is true, taking last line" {
-  let reader = @core.Reader::new(block_and_paragraph)
+  let reader = @core.Reader(block_and_paragraph)
   reader.read_line() |> ignore
   let result = reader.read_lines_until(read_last_line=true, break_if=line => {
     line == "--"
@@ -823,7 +820,7 @@ test "Read lines until until condition is true, taking last line" {
 
 ///|
 test "Read lines until until condition is true, taking and preserving last line" {
-  let reader = @core.Reader::new(block_and_paragraph)
+  let reader = @core.Reader(block_and_paragraph)
   reader.read_line() |> ignore
   let result = reader.read_lines_until(
     read_last_line=true,
@@ -880,7 +877,7 @@ test "should flag reader as unterminated if reader reaches end of source without
 
 ///|
 test "PreprocessorReader should invoke or emulate Reader initializer" {
-  let doc = @core.new_document(Some(sample_data), @core.Options::new())
+  let doc = @core.new_document(Some(sample_data), @core.Options())
   let reader = doc_reader(doc)
   assert_eq(reader.lines(), sample_data)
   inspect(reader.lineno(), content="1")
@@ -889,7 +886,7 @@ test "PreprocessorReader should invoke or emulate Reader initializer" {
 ///|
 test "should prepare and normalize lines from Array data" {
   let data = [""] + sample_data + [""]
-  let reader = doc_reader(@core.new_document(Some(data), @core.Options::new()))
+  let reader = doc_reader(@core.new_document(Some(data), @core.Options()))
   assert_eq(reader.lines(), [""] + sample_data)
 }
 
@@ -903,7 +900,7 @@ test "should prepare and normalize lines from String data" {
 ///|
 test "should drop all lines if all lines are empty" {
   let data = ["", " ", "", " "]
-  let reader = doc_reader(@core.new_document(Some(data), @core.Options::new()))
+  let reader = doc_reader(@core.new_document(Some(data), @core.Options()))
   debug_inspect(reader.lines(), content="[]")
 }
 
@@ -916,9 +913,7 @@ test "should clean CRLF from end of lines" {
     ["source\r", "with\r", "CRLF\r", "line endings\r"],
   ]
   for lines in variants {
-    let reader = doc_reader(
-      @core.new_document(Some(lines), @core.Options::new()),
-    )
+    let reader = doc_reader(@core.new_document(Some(lines), @core.Options()))
     debug_inspect(
       reader.lines(),
       content="[\"source\", \"with\", \"CRLF\", \"line endings\"]",
@@ -1060,7 +1055,7 @@ test "should skip front matter in include file if skip-front-matter option is se
 
 ///|
 test "PreprocessorReader#push_include method should put lines on top of stack" {
-  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options::new())
+  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options())
   let reader = doc_reader(doc)
   reader.push_include_lines(["one", "two", "three"], file="", path="<stdin>")
   inspect(reader.include_depth(), content="1")
@@ -1069,7 +1064,7 @@ test "PreprocessorReader#push_include method should put lines on top of stack" {
 
 ///|
 test "PreprocessorReader#push_include method should gracefully handle file and path" {
-  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options::new())
+  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options())
   let reader = doc_reader(doc)
   reader.push_include_lines(["one", "two", "three"])
   inspect(reader.include_depth(), content="1")
@@ -1080,7 +1075,7 @@ test "PreprocessorReader#push_include method should gracefully handle file and p
 
 ///|
 test "PreprocessorReader#push_include method should set path from file automatically if not specified" {
-  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options::new())
+  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options())
   let reader = doc_reader(doc)
   reader.push_include_lines(["one", "two", "three"], file="/tmp/lines.adoc")
   debug_inspect(reader.file(), content="Some(\"/tmp/lines.adoc\")")
@@ -1090,7 +1085,7 @@ test "PreprocessorReader#push_include method should set path from file automatic
 
 ///|
 test "PreprocessorReader#push_include method should accept file as a URI and compute dir and path" {
-  let reader = doc_reader(@core.new_document(Some([]), @core.Options::new()))
+  let reader = doc_reader(@core.new_document(Some([]), @core.Options()))
   reader.push_include_lines(
     ["one", "two", "three"],
     file="http://example.com/docs/file.adoc",
@@ -1105,7 +1100,7 @@ test "PreprocessorReader#push_include method should accept file as a URI and com
 
 ///|
 test "PreprocessorReader#push_include method should accept file as a top-level URI and compute dir and path" {
-  let reader = doc_reader(@core.new_document(Some([]), @core.Options::new()))
+  let reader = doc_reader(@core.new_document(Some([]), @core.Options()))
   reader.push_include_lines(
     ["one", "two", "three"],
     file="http://example.com/index.adoc",
@@ -1121,7 +1116,7 @@ test "PreprocessorReader#push_include method should accept file as a top-level U
 ///|
 test "PreprocessorReader#push_include method should not fail if data is nil" {
   // there is no nil Array in MoonBit; empty data takes the same path
-  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options::new())
+  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options())
   let reader = doc_reader(doc)
   reader.push_include_lines([], file="", path="<stdin>")
   inspect(reader.include_depth(), content="0")
@@ -1130,7 +1125,7 @@ test "PreprocessorReader#push_include method should not fail if data is nil" {
 
 ///|
 test "PreprocessorReader#push_include method should ignore dot in directory name when computing include path" {
-  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options::new())
+  let doc = @core.new_document(Some(["a", "b", "c"]), @core.Options())
   let reader = doc_reader(doc)
   reader.push_include_lines(["one", "two", "three"], path="include.d/data")
   debug_inspect(reader.file(), content="None")
@@ -1448,7 +1443,7 @@ test "include directive should resolve file relative to current include" {
   let reader = @core.Reader::new_preprocessor(
     doc,
     ["include::fixtures/parent-include.adoc[]"],
-    cursor=@core.Cursor::new(file=pseudo_docfile),
+    cursor=@core.Cursor(file=pseudo_docfile),
     normalize=true,
   )
   debug_inspect(reader.file(), content="Some(\"/asciidoctor/test/main.adoc\")")
@@ -1670,7 +1665,7 @@ test "should replace include directive that references unreadable file with mess
   let (doc, messages) = @core.with_memory_logger(() => {
     @core.new_document(
       Some(@core.prepare_source_string(input)),
-      @core.Options::new(safe=@core.SAFE_SAFE, base_dir=testdir, vfs~),
+      @core.Options(safe=@core.SAFE_SAFE, base_dir=testdir, vfs~),
     ).parse()
   })
   inspect(doc.blocks.length(), content="2")
@@ -1981,27 +1976,27 @@ test "include directive supports selecting lines by tag in language that uses ci
 
 ///|
 test "include directive supports selecting lines by tag in file that has CRLF line endings" {
-  let vfs = @core.MemoryVfs::new(cwd="/tmp")
+  let vfs = @core.MemoryVfs(cwd="/tmp")
   vfs.add_text(
     "/tmp/include-crlf.adoc", "do not include\r\ntag::include-me[]\r\nincluded line\r\nend::include-me[]\r\ndo not include\r\n",
   )
   let doc = @core.new_document(
     Some(["include::include-crlf.adoc[tag=include-me]"]),
-    @core.Options::new(safe=@core.SAFE_SAFE, base_dir="/tmp", parse=false, vfs~),
+    @core.Options(safe=@core.SAFE_SAFE, base_dir="/tmp", parse=false, vfs~),
   )
   debug_inspect(doc_reader(doc).read_lines(), content="[\"included line\"]")
 }
 
 ///|
 test "include directive finds closing tag on last line of file without a trailing newline" {
-  let vfs = @core.MemoryVfs::new(cwd="/tmp")
+  let vfs = @core.MemoryVfs(cwd="/tmp")
   vfs.add_text(
     "/tmp/include-nonl.adoc", "line not included\ntag::include-me[]\nline included\nend::include-me[]",
   )
   let (lines, messages) = @core.with_memory_logger(() => {
     let doc = @core.new_document(
       Some(["include::include-nonl.adoc[tag=include-me]"]),
-      @core.Options::new(safe=@core.SAFE_SAFE, base_dir="/tmp", vfs~),
+      @core.Options(safe=@core.SAFE_SAFE, base_dir="/tmp", vfs~),
     )
     doc_reader(doc).read_lines()
   })
@@ -2430,7 +2425,7 @@ test "should substitute attribute references in attrlist" {
 
 ///|
 test "should fall back to built-in include directive behavior when not handled by include processor" {
-  let exts = @core.Extensions::new()
+  let exts = @core.Extensions()
   exts.include_processor(
     (_doc, _reader, _target, _attrs) => {
       abort("TestIncludeHandler should not have been invoked")
@@ -2633,7 +2628,7 @@ test "include directive should be disabled if max include depth has been exceede
     let reader = @core.Reader::new_preprocessor(
       doc,
       ["include::fixtures/parent-include.adoc[depth=1]"],
-      cursor=@core.Cursor::new(file="\{testdir}/main.adoc"),
+      cursor=@core.Cursor(file="\{testdir}/main.adoc"),
       normalize=true,
     )
     reader.read_lines()
@@ -2652,7 +2647,7 @@ test "include directive should be disabled if max include depth set in nested co
     let reader = @core.Reader::new_preprocessor(
       doc,
       ["include::fixtures/parent-include-restricted.adoc[depth=3]"],
-      cursor=@core.Cursor::new(file="\{testdir}/main.adoc"),
+      cursor=@core.Cursor(file="\{testdir}/main.adoc"),
       normalize=true,
     )
     reader.read_lines()
@@ -3467,7 +3462,7 @@ test "should not fail to process preprocessor directive that evaluates to false 
   let input = "before\n\nifdef::attribute-not-set[]\n\{data}\nendif::attribute-not-set[]\n\nafter\n"
   let doc = @core.new_document(
     Some(@core.prepare_source_string(input)),
-    @core.Options::new(),
+    @core.Options(),
   ).parse()
   inspect(doc.blocks.length(), content="2")
   inspect(doc.blocks[0].source(), content="before")

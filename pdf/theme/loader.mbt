@@ -30,7 +30,7 @@ pub struct Theme {
 }
 
 ///|
-pub fn Theme::new() -> Theme {
+pub fn Theme::Theme() -> Theme {
   { table: Map([]), }
 }
 
@@ -97,7 +97,7 @@ pub(all) struct Files {
 }
 
 ///|
-pub fn Files::new(
+pub fn Files::Files(
   read~ : (String) -> String? = _ => None,
   cwd~ : String = "/",
   home~ : String = "/",
@@ -263,7 +263,7 @@ pub fn load_base_theme(files : Files) -> Theme raise ThemeError {
     None => ()
   }
   let data = safe_load(files.read_file(base_theme_path))
-  let theme = Theme::new()
+  let theme = Theme()
   match data {
     Hash(map, ..) =>
       for k, v in map {
@@ -301,7 +301,7 @@ pub fn load_theme(
       None => ()
     }
   }
-  let initial = Theme::new()
+  let initial = Theme()
   initial["base_font_size"] = Int(12)
   let theme = load_file_into(
     files,
@@ -457,7 +457,7 @@ pub fn load_file(
   filename : String,
   theme_dir? : String,
 ) -> Theme raise ThemeError {
-  load_file_into(files, filename, Theme::new(), theme_dir, Map([]))
+  load_file_into(files, filename, Theme(), theme_dir, Map([]))
 }
 
 ///|
@@ -582,7 +582,7 @@ pub fn load_map(
 pub fn load_text(text : String, theme? : Theme) -> Theme raise ThemeError {
   let theme = match theme {
     Some(t) => t
-    None => Theme::new()
+    None => Theme()
   }
   match safe_load(text) {
     Hash(map, ..) => load_map(map, theme)

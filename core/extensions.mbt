@@ -11,7 +11,7 @@ pub(all) struct ExtensionConfig {
 }
 
 ///|
-pub fn ExtensionConfig::new(
+pub fn ExtensionConfig::ExtensionConfig(
   content_model? : ContentModel,
   positional_attrs~ : Array[String] = [],
   default_attrs~ : Array[(String, String)] = [],
@@ -80,7 +80,7 @@ pub(all) struct InlineMacroProcessor {
 ///|
 /// An extension registry (Ruby `Extensions::Registry`). Register processors
 /// directly or through groups (run on activation); pass the registry with
-/// `Options::new(extensions=...)` or register groups globally with
+/// `Options(extensions=...)` or register groups globally with
 /// `register_global_extensions`.
 pub struct Extensions {
   priv preprocessor_list : Array[Preprocessor]
@@ -97,7 +97,7 @@ pub struct Extensions {
 
 ///|
 /// Creates an empty registry, optionally with a group to run on activation.
-pub fn Extensions::new(group? : (Extensions) -> Unit) -> Extensions {
+pub fn Extensions::Extensions(group? : (Extensions) -> Unit) -> Extensions {
   {
     preprocessor_list: [],
     tree_processor_list: [],
@@ -244,7 +244,7 @@ pub fn Extensions::block(
 ) -> Unit {
   self.block_map[name] = {
     name,
-    config: ExtensionConfig::new(
+    config: ExtensionConfig(
       content_model~,
       positional_attrs~,
       default_attrs~,
@@ -269,11 +269,7 @@ pub fn Extensions::block_macro(
   }
   self.block_macro_map[name] = {
     name,
-    config: ExtensionConfig::new(
-      content_model~,
-      positional_attrs~,
-      default_attrs~,
-    ),
+    config: ExtensionConfig(content_model~, positional_attrs~, default_attrs~),
     process,
   }
 }
@@ -296,7 +292,7 @@ pub fn Extensions::inline_macro(
   }
   self.inline_macro_map[name] = {
     name,
-    config: ExtensionConfig::new(
+    config: ExtensionConfig(
       content_model~,
       positional_attrs~,
       default_attrs~,
@@ -379,7 +375,7 @@ pub fn register_global_extensions(group : (Extensions) -> Unit) -> Unit {
   let e = match global_extensions_ref.val {
     Some(e) => e
     None => {
-      let e = Extensions::new()
+      let e = Extensions()
       global_extensions_ref.val = Some(e)
       e
     }
@@ -666,7 +662,7 @@ pub fn parse_content(
   content : Array[String],
   attributes? : Attributes,
 ) -> Node {
-  parse_blocks(Reader::new(content), parent, attributes)
+  parse_blocks(Reader(content), parent, attributes)
   parent
 }
 

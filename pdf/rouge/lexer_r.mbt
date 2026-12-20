@@ -47,7 +47,7 @@ let r_primitive_functions : Array[String] = words(
 ///|
 /// Rouge's `R` (lexers/r.rb).
 pub fn r(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("r", options~)
+  let lx = Lexer("r", options~)
   lx.state("root", fn(s) {
     s.rule("#'.*?$", "Comment.Doc")
     s.rule("#.*?$", "Comment.Single")

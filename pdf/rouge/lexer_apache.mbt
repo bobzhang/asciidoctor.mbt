@@ -189,7 +189,7 @@ let apache_values : Set[String] = word_set(
 ///|
 /// Rouge's `Apache` (lexers/apache.rb): Apache configuration files.
 pub fn apache(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("apache", options~)
+  let lx = Lexer("apache", options~)
   // `name_for_token`: `tok` for a known name, else `Text`
   fn name_for_token(name : String, tok : String) -> String {
     if apache_sections.contains(name) ||

@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Nginx` (lexers/nginx.rb): nginx configuration files.
 pub fn nginx(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("nginx", options~)
+  let lx = Lexer("nginx", options~)
   let id = rx("[^\\s$;{}()#]+")
   lx.state("root", fn(s) {
     s.call("(include)(\\s+)([^\\s;]+)", fn(lx, _) {

@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Java` (lexers/java.rb).
 pub fn java(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("java", options~)
+  let lx = Lexer("java", options~)
   lx.set_fresh(fn() { java(Map([])) })
   let keywords = words(
     "assert break case catch continue default do else finally for if goto instanceof new return switch this throw try while",

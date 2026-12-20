@@ -2,7 +2,7 @@
 /// Records how long the processing phases (`read`, `parse`, `convert`,
 /// `write`) take (Ruby `Timings`). The core is pure, so the clock is supplied
 /// by the caller: a function returning the current time in seconds (ideally
-/// from a monotonic clock). Pass it with `Options::new(timings=...)`; loading
+/// from a monotonic clock). Pass it with `Options(timings=...)`; loading
 /// records `read` and `parse`, converting the document records `convert`.
 struct Timings {
   clock : () -> Double
@@ -11,7 +11,7 @@ struct Timings {
 }
 
 ///|
-pub fn Timings::new(clock : () -> Double) -> Timings {
+pub fn Timings::Timings(clock : () -> Double) -> Timings {
   { clock, log: {}, timers: {}, }
 }
 
@@ -93,7 +93,7 @@ pub fn Timings::total(self : Timings) -> Double? {
 ///
 /// ```mbt check
 /// test {
-///   let t = @core.Timings::new(() => 0.0)
+///   let t = @core.Timings(() => 0.0)
 ///   t.set("read", 0.00001)
 ///   t.set("parse", 0.00003)
 ///   t.set("convert", 0.00005)

@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Haskell` (lexers/haskell.rb).
 pub fn haskell(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("haskell", options~)
+  let lx = Lexer("haskell", options~)
   let reserved = words(
     (
       #|_ case class data default deriving do else if in infix infixl infixr

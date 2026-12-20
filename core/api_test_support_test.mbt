@@ -59,7 +59,7 @@ fn block_from_string(
 ) -> @core.Node {
   let doc = @asciidoctor.load(
     src,
-    options=@core.Options::new(
+    options=@core.Options(
       attributes~,
       standalone=false,
       backend?,
@@ -90,7 +90,7 @@ let circle_svg : String =
 /// A virtual file system holding the Ruby test fixtures used by these tests.
 /// The Ruby tests use the test directory as docdir; here it is /test.
 fn fixture_vfs() -> &@core.Vfs {
-  let vfs = @core.MemoryVfs::new(cwd="/test")
+  let vfs = @core.MemoryVfs(cwd="/test")
   vfs.add_text("/test/fixtures/circle.svg", circle_svg)
   // test/fixtures/dot.gif
   vfs.add_bytes("/test/fixtures/dot.gif", [

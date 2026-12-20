@@ -27,7 +27,7 @@ pub struct Catalog {
 }
 
 ///|
-fn Catalog::new() -> Catalog {
+fn Catalog::Catalog() -> Catalog {
   {
     refs: {},
     footnotes: [],
@@ -70,7 +70,7 @@ pub(all) struct Options {
 }
 
 ///|
-pub fn Options::new(
+pub fn Options::Options(
   attributes~ : Array[(String, AttrVal)] = [],
   safe? : Int32,
   backend? : String,
@@ -316,7 +316,7 @@ pub fn new_document(data : Array[String]?, options : Options) -> Node {
         backend: None,
         doctype: None,
         sourcemap: options.sourcemap,
-        catalog: Catalog::new(),
+        catalog: Catalog(),
         counters: {},
         header: None,
         base_dir: "",
@@ -324,7 +324,7 @@ pub fn new_document(data : Array[String]?, options : Options) -> Node {
         outfilesuffix: None,
         parent_document: None,
         reader: None,
-        path_resolver: PathResolver::new(working_dir=vfs.cwd()),
+        path_resolver: PathResolver(working_dir=vfs.cwd()),
         converter: None,
         syntax_highlighter: None,
         extensions: None,
@@ -488,7 +488,7 @@ pub fn new_document(data : Array[String]?, options : Options) -> Node {
         doc.update_doctype_attributes(DEFAULT_DOCTYPE)
       }
       dd.doctype = attrs.str("doctype")
-      let reader = Reader::new(data.unwrap_or([]), cursor?=options.cursor)
+      let reader = Reader(data.unwrap_or([]), cursor?=options.cursor)
       dd.reader = Some(reader)
       if dd.sourcemap {
         doc.source_location = Some(reader.cursor())
@@ -525,7 +525,7 @@ pub fn new_document(data : Array[String]?, options : Options) -> Node {
       let reader = Reader::new_preprocessor(
         doc,
         data.unwrap_or([]),
-        cursor=Cursor::new(file?=attrs.str("docfile"), dir=dd.base_dir),
+        cursor=Cursor(file?=attrs.str("docfile"), dir=dd.base_dir),
         normalize=true,
       )
       dd.reader = Some(reader)
@@ -563,10 +563,7 @@ pub fn Node::parse(self : Node, data? : Array[String]) -> Node {
       let reader = Reader::new_preprocessor(
         self,
         d,
-        cursor=Cursor::new(
-          file?=self.attributes.str("docfile"),
-          dir=dd.base_dir,
-        ),
+        cursor=Cursor(file?=self.attributes.str("docfile"), dir=dd.base_dir),
         normalize=true,
       )
       dd.reader = Some(reader)
@@ -794,7 +791,7 @@ pub fn Node::increment_and_store_counter(
   block : Node,
 ) -> String {
   let v = self.counter(counter_name)
-  block.attributes.save_entry(AttributeEntry::new(counter_name, Some(v)))
+  block.attributes.save_entry(AttributeEntry(counter_name, Some(v)))
   v
 }
 
@@ -954,7 +951,7 @@ pub(all) struct DocTitle {
 }
 
 ///|
-pub fn DocTitle::new(
+pub fn DocTitle::DocTitle(
   val : String,
   sanitize~ : Bool = false,
   separator? : String,
@@ -1038,7 +1035,7 @@ pub fn Node::doctitle_partitioned(
     Some(s) => Some(s)
     None => doc.attributes.str("title-separator")
   }
-  Some(DocTitle::new(val, sanitize~, separator?=sep))
+  Some(DocTitle(val, sanitize~, separator?=sep))
 }
 
 ///|

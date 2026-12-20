@@ -25,7 +25,7 @@ fn pdf_import_empty_source() -> Bytes raise {
 /// inline PDF) beside it.
 fn pdf_import_load(text : String) -> @core.Node raise {
   register()
-  let vfs = @core.MemoryVfs::new(cwd="/doc")
+  let vfs = @core.MemoryVfs(cwd="/doc")
   vfs.add_bytes("/doc/src.pdf", pdf_import_source())
   vfs.add_bytes("/doc/empty.pdf", pdf_import_empty_source())
   vfs.add_bytes("/doc/bad.pdf", b"%PDF-1.4\nnot really a PDF\n")
@@ -45,7 +45,7 @@ fn pdf_import_load(text : String) -> @core.Node raise {
   )
   @asciidoctor.load(
     text,
-    options=@core.Options::new(
+    options=@core.Options(
       backend="pdf",
       standalone=true,
       base_dir="/doc",

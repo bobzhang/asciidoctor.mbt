@@ -128,7 +128,7 @@ pub fn convert_document(doc : @core.Node, catalog : FontCatalog) -> Bytes raise 
     }
   }
   let flow = new_flow(catalog)
-  let c = Converter::new(doc, flow)
+  let c = Converter(doc, flow)
   c.text_align = match doc.attr("text-align") {
     Some("left" | "right" | "center" | "justify" as align) =>
       alignment_of(align)

@@ -3,7 +3,7 @@
 /// lexer and front matter to the YAML lexer (plain text while those are
 /// not ported); fenced code to the lexer its language names.
 pub fn markdown(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("markdown", options~)
+  let lx = Lexer("markdown", options~)
   let html = script_lexer_or_text("html", lx.options.copy())
   lx.start(fn(_) { html.reset() })
   let edot = rx("\\\\.|[^\\\\\\n]")

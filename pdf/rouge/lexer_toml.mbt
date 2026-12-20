@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `TOML` (lexers/toml.rb).
 pub fn toml(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("toml", options~)
+  let lx = Lexer("toml", options~)
   // bare keys and quoted keys
   let identifier = rx("(?:\\S+|\"[^\"]+\"|'[^']+')")
   lx.state("basic", fn(s) {

@@ -26,7 +26,7 @@ let coffee_builtins : Set[String] = word_set(
 ///|
 /// Rouge's `Coffeescript` (lexers/coffeescript.rb).
 pub fn coffeescript(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("coffeescript", options~)
+  let lx = Lexer("coffeescript", options~)
   let id_src = "[$a-zA-Z_][a-zA-Z0-9_]*"
   let id = rx(id_src)
   lx.state("comments", fn(s) {

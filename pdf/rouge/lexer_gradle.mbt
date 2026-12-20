@@ -30,7 +30,7 @@ let gradle_types : Set[String] = groovy_types.union(
 ///|
 /// Rouge's `Gradle` (lexers/gradle.rb), a `Groovy` lexer.
 pub fn gradle(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("gradle", options~)
+  let lx = Lexer("gradle", options~)
   groovy_states(lx, gradle_keywords, gradle_types)
   lx
 }
