@@ -2,7 +2,7 @@
 /// Rouge's `Go` (lexers/go.rb). Its regex constants are kept as sources
 /// (with their flags where they have some) and interpolated with `rx`.
 pub fn go(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("go", options~)
+  let lx = Lexer("go", options~)
   // Characters
   let white_space = "\\s+"
   let newline = "\\n"

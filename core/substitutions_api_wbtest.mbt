@@ -15,7 +15,7 @@ fn wb_options(
   attributes~ : Array[(String, AttrVal)] = [],
   standalone? : Bool,
 ) -> Options {
-  Options::new(
+  Options(
     attributes~,
     standalone?,
     converter=({ traits: derive_backend_traits("html5"), } : NullConverter),

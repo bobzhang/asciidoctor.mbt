@@ -10,7 +10,7 @@ let docker_keywords : String = alt(
 /// Rouge's `Docker` (lexers/docker.rb): Dockerfiles, `RUN` lines lexed as
 /// shell.
 pub fn docker(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("docker", options~)
+  let lx = Lexer("docker", options~)
   // the shell lexer of `RUN` lines, a new one per lex
   let mut sh = shell(copy_options(options))
   lx.start(fn(_) { sh = shell(copy_options(options)) })

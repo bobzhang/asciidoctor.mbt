@@ -32,11 +32,11 @@ import {
 }
 
 ///|
-/// The lexers ported to pdf/rouge, by tag: every `Lexer::new("tag", ...)`
+/// The lexers ported to pdf/rouge, by tag: every `Lexer("tag", ...)`
 /// in its lexer_*.mbt files.
 async fn lexer_tags() -> Array[String] {
   let tags = []
-  let marker = "Lexer::new(\""
+  let marker = "Lexer(\""
   for name in @fs.readdir(out_dir, sort=true) {
     if !name.has_prefix("lexer_") || !name.has_suffix(".mbt") {
       continue

@@ -131,10 +131,10 @@ async fn load_text(
 /// missing converter) is reported by `@core.Node::processing_error`.
 pub async fn load_file(
   path : String,
-  options~ : @core.Options = @core.Options::new(),
+  options~ : @core.Options = @core.Options(),
   prefetch_conversion~ : Bool = false,
 ) -> @core.Node {
-  let vfs = FsVfs::new()
+  let vfs = FsVfs()
   let (text, _, opts, read_time) = read_source(Path(path), options, vfs)
   let doc = load_text(vfs, text, opts, prefetch_conversion)
   add_read_time(opts, read_time)
@@ -146,10 +146,10 @@ pub async fn load_file(
 /// See `load_file` for what is (and is not) resolved.
 pub async fn load(
   input : String,
-  options~ : @core.Options = @core.Options::new(),
+  options~ : @core.Options = @core.Options(),
   prefetch_conversion~ : Bool = false,
 ) -> @core.Node {
-  let vfs = FsVfs::new()
+  let vfs = FsVfs()
   let opts = with_vfs(options, vfs)
   load_text(vfs, input, opts, prefetch_conversion)
 }

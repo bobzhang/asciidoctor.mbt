@@ -80,7 +80,7 @@ pub(all) struct AttributeEntry {
 }
 
 ///|
-pub fn AttributeEntry::new(
+pub fn AttributeEntry::AttributeEntry(
   name : String,
   value : String?,
   negate? : Bool,

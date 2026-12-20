@@ -100,7 +100,7 @@ priv struct CliOptions {
 }
 
 ///|
-fn CliOptions::new() -> CliOptions {
+fn CliOptions::CliOptions() -> CliOptions {
   {
     attributes: [],
     input_files: [],
@@ -315,7 +315,7 @@ fn severity_of(level : String) -> @core.Severity {
 /// (`-sn`) or take an attached value (`-bdocbook5`), and `--` ends the options.
 /// Input files are not checked here.
 fn parse_args(args : Array[String]) -> CliCommand raise CliError {
-  let opts = CliOptions::new()
+  let opts = CliOptions()
   let inputs = []
   // pending arguments, processed front to back (short clusters are pushed back)
   let queue = args.rev()

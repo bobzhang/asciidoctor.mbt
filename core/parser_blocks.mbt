@@ -694,7 +694,7 @@ fn next_block(
             Compound,
             None,
             parent,
-            Reader::new(lines),
+            Reader(lines),
             attributes,
             reader_only=true,
           )
@@ -892,7 +892,7 @@ fn next_block(
       }
       Table => {
         let block_cursor = reader.cursor()
-        let block_reader = Reader::new(
+        let block_reader = Reader(
           reader.read_lines_until(
             terminator~,
             skip_line_comments=true,
@@ -1202,7 +1202,7 @@ fn build_block(
         } else {
           let block_cursor = reader.cursor()
           block_reader = Some(
-            Reader::new(
+            Reader(
               reader.read_lines_until(
                 terminator=t,
                 skip_processing~,
@@ -1246,7 +1246,7 @@ fn build_block(
       attributes.remove("style") |> ignore
       let r = match block_reader {
         Some(r) => r
-        None => Reader::new(lines.unwrap_or([]))
+        None => Reader(lines.unwrap_or([]))
       }
       match
         ((ext.process)(parent, r, attributes.copy()) catch {
@@ -1259,7 +1259,7 @@ fn build_block(
           attributes.replace(b.attributes)
           if b.content_model == Compound && !b.lines.is_empty() {
             content_model = Compound
-            block_reader = Some(Reader::new(b.lines))
+            block_reader = Some(Reader(b.lines))
           }
           b
         }

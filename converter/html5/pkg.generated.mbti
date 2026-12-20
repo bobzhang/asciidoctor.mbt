@@ -12,7 +12,7 @@ pub fn register() -> Unit
 
 // Types and methods
 type Html5Converter
-pub fn Html5Converter::new(htmlsyntax? : String) -> Self
+pub fn Html5Converter::Html5Converter(htmlsyntax? : String) -> Self
 pub impl @core.Converter for Html5Converter
 
 // Type aliases

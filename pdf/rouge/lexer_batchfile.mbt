@@ -70,7 +70,7 @@ let batchfile_attributes : Set[String] = word_set(
 ///|
 /// Rouge's `Batchfile` (lexers/batchfile.rb): Windows batch files.
 pub fn batchfile(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("batchfile", options~)
+  let lx = Lexer("batchfile", options~)
   lx.state("basic", fn(s) {
     // Comments
     s.rule("@?\\brem\\b.*$", "Comment", flags="i")

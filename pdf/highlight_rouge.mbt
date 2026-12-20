@@ -22,7 +22,7 @@ priv struct RougeFormatter {
 ///|
 /// The formatter for `rouge-style` (asciidoctor-pdf's default theme when
 /// unset or unknown).
-fn RougeFormatter::new(style : String?) -> RougeFormatter {
+fn RougeFormatter::RougeFormatter(style : String?) -> RougeFormatter {
   let theme = match style.bind(@rouge.Theme::find) {
     Some(t) => t
     None => @rouge.Theme::default()

@@ -12,7 +12,7 @@ pub fn register() -> Unit
 
 // Types and methods
 type DocBook5Converter
-pub fn DocBook5Converter::new(backend? : String) -> Self
+pub fn DocBook5Converter::DocBook5Converter(backend? : String) -> Self
 pub impl @core.Converter for DocBook5Converter
 
 // Type aliases

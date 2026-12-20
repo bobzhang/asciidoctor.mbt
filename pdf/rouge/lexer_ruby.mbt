@@ -43,7 +43,7 @@ fn ruby_rstrip(s : String) -> String {
 ///|
 /// Rouge's `Ruby` (lexers/ruby.rb).
 pub fn ruby(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("ruby", options~)
+  let lx = Lexer("ruby", options~)
   lx.set_fresh(fn() { ruby(Map([])) })
   // the heredocs opened on the current line: whether the terminator may be
   // indented (`<<-`, `<<~`), and the terminator

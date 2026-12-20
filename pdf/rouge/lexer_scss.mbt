@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Scss` (lexers/scss.rb).
 pub fn scss(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("scss", options~)
+  let lx = Lexer("scss", options~)
   sass_common_states(lx)
   lx.state("root", fn(s) {
     s.rule("\\s+", "Text")

@@ -72,7 +72,7 @@ test "convert a document to PDF" {
       #|
       #|A paragraph with *strong* text.
     ),
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
   let pdf = @asciidoctor_pdf.convert(doc)
   assert_eq(pdf[0:5].to_owned(), b"%PDF-")
@@ -101,7 +101,7 @@ test "a theme with fonts of another package" {
   @asciidoctor_pdf.register(fonts=[@bundled.default_fonts(), @sans.fonts()])
   let doc = @asciidoctor.load(
     "Set in Noto Sans.",
-    options=@core.Options::new(backend="pdf", standalone=true, attributes=[
+    options=@core.Options(backend="pdf", standalone=true, attributes=[
       ("pdf-theme", Str("default-sans")),
     ]),
   )

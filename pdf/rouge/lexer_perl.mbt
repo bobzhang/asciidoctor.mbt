@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Perl` (lexers/perl.rb).
 pub fn perl(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("perl", options~)
+  let lx = Lexer("perl", options~)
   let keywords = words(
     (
       #|case continue do else elsif for foreach if last my next our

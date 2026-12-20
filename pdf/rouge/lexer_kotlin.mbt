@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Kotlin` (lexers/kotlin.rb).
 pub fn kotlin(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("kotlin", options~)
+  let lx = Lexer("kotlin", options~)
   let keywords = words(
     (
       #|abstract annotation as break by catch class companion const

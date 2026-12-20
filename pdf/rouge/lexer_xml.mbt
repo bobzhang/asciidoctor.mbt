@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `XML` (lexers/xml.rb).
 pub fn xml(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("xml", options~)
+  let lx = Lexer("xml", options~)
   lx.state("root", fn(s) {
     s.rule("[^<&]+", "Text")
     s.rule("&\\S*?;", "Name.Entity")

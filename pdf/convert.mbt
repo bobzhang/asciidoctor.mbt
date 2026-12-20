@@ -66,7 +66,7 @@ fn Converter::should_stop_dry_run(self : Converter) -> Bool {
 }
 
 ///|
-fn Converter::new(doc : @core.Node, flow : Flow) -> Converter {
+fn Converter::Converter(doc : @core.Node, flow : Flow) -> Converter {
   {
     doc,
     flow,
@@ -114,7 +114,7 @@ fn Converter::dry_run(
     Some(y) => flow.y = y
     None => ()
   }
-  let scratch = Converter::new(self.doc, flow)
+  let scratch = Converter(self.doc, flow)
   scratch.gutters.append(self.gutters)
   scratch.text_align = self.text_align
   scratch.dry_run_stop = stop

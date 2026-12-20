@@ -8,7 +8,7 @@ fn show(tokens : Array[(String, String)]) -> String {
 /// A lexer whose start block goes to another state: Rouge's `stack`
 /// accessor makes `[:root]` first, so `goto` replaces it.
 fn starts_elsewhere() -> @rouge.Lexer {
-  let lx = @rouge.Lexer::new("test")
+  let lx = @rouge.Lexer("test")
   lx.state("root", s => s.rule("a", "Keyword"))
   lx.state("other", s => {
     s.rule("a", "Name")
@@ -46,7 +46,7 @@ test "a start block may go to another state" {
 
 ///|
 test "push, pop, push_self, mixins and in_state" {
-  let lx = @rouge.Lexer::new("test")
+  let lx = @rouge.Lexer("test")
   lx.state("root", s => {
     s.rule("\\(", "Punctuation", next="paren")
     s.rule("[a-z]+", "Name")
@@ -81,7 +81,7 @@ test "push, pop, push_self, mixins and in_state" {
 test "five empty matches in a row yield error characters" {
   // as in Rouge, the count is reset only by a match that consumes, so
   // once over five the empty rule keeps failing the step
-  let lx = @rouge.Lexer::new("test")
+  let lx = @rouge.Lexer("test")
   lx.state("root", s => {
     s.call("", (_, _) => ())
     s.rule("x", "Name")
@@ -109,7 +109,7 @@ test "a lexer keeps its own copy of the options it is given" {
 ///|
 test "delegating to an instance keeps its state, to a class does not" {
   let inner = starts_elsewhere()
-  let outer = @rouge.Lexer::new("outer")
+  let outer = @rouge.Lexer("outer")
   outer.state("root", s => {
     s.call("\\[([^\\]]*)\\]", (lx, m) => {
       lx.delegate(inner, text=@rouge.group_text(m, 1))
@@ -134,7 +134,7 @@ test "delegating to an instance keeps its state, to a class does not" {
 ///|
 test "a start block may pop the root state and push another" {
   // Rouge's `stack` makes `[:root]` before the start block pops it
-  let lx = @rouge.Lexer::new("test")
+  let lx = @rouge.Lexer("test")
   lx.state("root", s => s.rule("a", "Keyword"))
   lx.state("other", s => s.rule("a", "Name"))
   let depths = []
@@ -151,7 +151,7 @@ test "a start block may pop the root state and push another" {
 ///|
 /// A lexer whose `)` pops five states, more than there are.
 fn pops_too_many() -> @rouge.Lexer {
-  let lx = @rouge.Lexer::new("test")
+  let lx = @rouge.Lexer("test")
   lx.state("root", s => {
     s.rule("\\(", "Punctuation", next="inner")
     s.rule("a", "Name")
@@ -187,7 +187,7 @@ test "panic lexing on with an emptied stack fails, as Rouge's empty stack!" {
 
 ///|
 test "panic a start block that pops the root state leaves nothing to lex with" {
-  let lx = @rouge.Lexer::new("test")
+  let lx = @rouge.Lexer("test")
   lx.state("root", s => s.rule("a", "Keyword"))
   lx.start(lx => lx.pop())
   ignore(lx.tokens("a"))

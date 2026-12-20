@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `INI` (lexers/ini.rb).
 pub fn ini(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("ini", options~)
+  let lx = Lexer("ini", options~)
   let identifier = rx("[\\w\\-.]+")
   lx.state("basic", fn(s) {
     s.rule("[;#].*?\\n", "Comment")

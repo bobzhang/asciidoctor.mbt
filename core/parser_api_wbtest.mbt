@@ -68,7 +68,7 @@ fn inspect_attrs(attrs : Attributes) -> String {
 ///|
 /// Ruby test helper `parse_header_metadata`.
 fn parse_header_metadata_from(source : String, doc? : Node) -> Attributes {
-  parse_header_metadata(Reader::new(@rb.split(source, "\n")), doc)
+  parse_header_metadata(Reader(@rb.split(source, "\n")), doc)
 }
 
 ///|
@@ -1384,7 +1384,7 @@ test "attribute entry overrides generated author initials" {
 ///|
 fn section_title_of(src : String) -> (String?, String?, String, Int32, Bool) {
   let doc = new_document(Some([]), wb_options())
-  parse_section_title(Reader::new(@rb.split(src, "\n")), doc, None)
+  parse_section_title(Reader(@rb.split(src, "\n")), doc, None)
 }
 
 ///|
@@ -1481,7 +1481,7 @@ fn attribute_entry_of(
   src : String,
 ) -> (Bool, Array[AttributeEntry], Array[String]) {
   let doc = new_document(Some([]), wb_options())
-  let reader = Reader::new(@rb.split(src, "\n"))
+  let reader = Reader(@rb.split(src, "\n"))
   let attrs = Attributes::new()
   let r = process_attribute_entry(reader, Some(doc), Some(attrs), None)
   (r, attrs.entries.unwrap_or([]), reader.lines())

@@ -288,7 +288,7 @@ fn Html5Converter::convert_document(
   }
   match syntax_hl {
     Some(hl) => {
-      let opts = @core.DocinfoOptions::new(
+      let opts = @core.DocinfoOptions(
         linkcss~,
         cdn_base_url~,
         self_closing_tag_slash=slash,

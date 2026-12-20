@@ -69,7 +69,7 @@ test "extract_conums takes callouts out and remembers where they were" {
 ///|
 test "the Rouge formatter colours tokens with asciidoctor-pdf's default theme" {
   use_theme("extends: default\n")
-  let formatter = RougeFormatter::new(None)
+  let formatter = RougeFormatter(None)
   let tokens = @rouge.find("ruby").unwrap()(Map([])).tokens(
     "def hi\n  puts 'x' # c\nend",
   )
@@ -96,7 +96,7 @@ test "the Rouge formatter colours tokens with asciidoctor-pdf's default theme" {
 ///|
 test "line numbers are padded with no-break spaces and highlighted lines marked" {
   use_theme("extends: default\n")
-  let formatter = RougeFormatter::new(None)
+  let formatter = RougeFormatter(None)
   let source = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj"
   let tokens = @rouge.plain_text(Map([])).tokens(source)
   let fragments = formatter.format(
@@ -155,7 +155,7 @@ fn load_safe(text : String) -> @core.Node {
   register()
   @asciidoctor.load(
     text,
-    options=@core.Options::new(backend="pdf", standalone=true, safe=1),
+    options=@core.Options(backend="pdf", standalone=true, safe=1),
   )
 }
 
@@ -165,7 +165,7 @@ fn load_safe(text : String) -> @core.Node {
 fn code_text(source : String) -> (String, Bool) raise {
   let doc = load_safe(source)
   use_theme("extends: default\n")
-  let converter = Converter::new(doc, new_flow(test_catalog()))
+  let converter = Converter(doc, new_flow(test_catalog()))
   let chunks = converter.code_chunks(doc.blocks[0], text_style())
   (chunks.fragments.map(f => f.text).join(""), chunks.highlighted)
 }
@@ -241,7 +241,7 @@ fn block_fills(source : String) -> Array[String] raise {
   session().page_setup = resolve_page_setup(doc)
   let flow = new_flow(test_catalog())
   flow.start_new_page()
-  Converter::new(doc, flow).convert_block(doc.blocks[0])
+  Converter(doc, flow).convert_block(doc.blocks[0])
   let fills : Array[String] = []
   for page in flow.model.pages {
     for item in page.items {
@@ -293,12 +293,7 @@ test "source-highlighter is locked off from the server safe mode up" {
     register()
     let doc = @asciidoctor.load(
       source,
-      options=@core.Options::new(
-        backend="pdf",
-        standalone=true,
-        safe?,
-        attributes~,
-      ),
+      options=@core.Options(backend="pdf", standalone=true, safe?, attributes~),
     )
     doc.syntax_highlighter() is Some(_)
   }
@@ -323,7 +318,7 @@ test "each document highlights with its own Rouge style" {
   let background = (doc : @core.Node) => {
     activate_session(doc)
     use_theme("extends: default\n")
-    let converter = Converter::new(doc, new_flow(test_catalog()))
+    let converter = Converter(doc, new_flow(test_catalog()))
     converter.code_chunks(doc.blocks[0], text_style()).background
     .map(hex6)
     .unwrap_or("none")

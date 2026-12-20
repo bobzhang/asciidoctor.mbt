@@ -64,7 +64,7 @@ fn pdf_theme_option(
   match json {
     Object(spec) if spec.get("table") is Some(Object(table)) =>
       _files => {
-        let theme = @theme.Theme::new()
+        let theme = @theme.Theme()
         for k, v in table {
           theme[k] = json_theme_value(v)
         }
@@ -307,7 +307,7 @@ async fn invoke(opts : CliOptions) -> Int32 {
     } else {
       Warn
     }
-    @core.Logger::new(
+    @core.Logger(
       m => messages.push(m),
       level=opts.log_level.unwrap_or(default_level),
     )
@@ -372,7 +372,7 @@ async fn invoke(opts : CliOptions) -> Int32 {
       Some(@core.expand_path_from(cwd, input))
     }
     let timings = if opts.timings {
-      Some(@core.Timings::new(() => @async.now().to_double() / 1000.0))
+      Some(@core.Timings(() => @async.now().to_double() / 1000.0))
     } else {
       None
     }
@@ -384,7 +384,7 @@ async fn invoke(opts : CliOptions) -> Int32 {
         None => @stdio.stdin.read_all().binary()
         Some(path) => @fs.read_file(path).binary()
       }
-      let vfs = @io.FsVfs::new(cwd~)
+      let vfs = @io.FsVfs(cwd~)
       let doc_attributes : Array[(String, @core.AttrVal)] = match path {
         None => []
         Some(path) => {
@@ -401,7 +401,7 @@ async fn invoke(opts : CliOptions) -> Int32 {
       record("read")
       // the user's attributes come after the file's, so they win
       doc_attributes.append(attributes)
-      let options = @core.Options::new(
+      let options = @core.Options(
         backend="pdf",
         safe=opts.safe,
         standalone=true,

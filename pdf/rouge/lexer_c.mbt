@@ -48,7 +48,7 @@ let c_reserved : Set[String] = word_set(
 ///|
 /// Rouge's `C` (lexers/c.rb).
 pub fn c(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("c", options~)
+  let lx = Lexer("c", options~)
   lx.set_fresh(fn() { c(Map([])) })
   c_states(lx, c_keywords, c_keywords_type, c_reserved, Set([]))
   lx

@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `TSX` (lexers/tsx.rb): JSX extended with `TypescriptCommon`.
 pub fn tsx(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("tsx", options~)
+  let lx = Lexer("tsx", options~)
   jsx_states(lx, ts_words)
   typescript_common_states(lx)
   lx.prepend("element_name", fn(s) {

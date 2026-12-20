@@ -57,7 +57,7 @@ let js_id_src : String = "[\\p{L}\\p{Nl}$_][\\p{Word}]*"
 ///|
 /// Rouge's `Javascript` (lexers/javascript.rb).
 pub fn javascript(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("javascript", options~)
+  let lx = Lexer("javascript", options~)
   javascript_states(lx, js_words)
   lx
 }

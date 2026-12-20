@@ -98,7 +98,7 @@ test "collect isolated single quote attribute value" {
 test "collect attribute value as is if it has only leading single quote" {
   let doc = @asciidoctor.load(
     "",
-    options=@core.Options::new(attributes=[("val", Str("val"))]),
+    options=@core.Options(attributes=[("val", Str("val"))]),
   )
   inspect(
     parse_al("name='{val}", block=doc),

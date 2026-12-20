@@ -1401,8 +1401,7 @@ fn store_attribute(
             Some(resolved) => {
               value = Some(resolved)
               match attrs {
-                Some(a) =>
-                  a.save_entry(AttributeEntry::new(name, Some(resolved)))
+                Some(a) => a.save_entry(AttributeEntry(name, Some(resolved)))
                 None => ()
               }
             }
@@ -1412,14 +1411,14 @@ fn store_attribute(
         None =>
           if d.delete_attribute(name) {
             match attrs {
-              Some(a) => a.save_entry(AttributeEntry::new(name, None))
+              Some(a) => a.save_entry(AttributeEntry(name, None))
               None => ()
             }
           }
       }
     None =>
       match attrs {
-        Some(a) => a.save_entry(AttributeEntry::new(name, value))
+        Some(a) => a.save_entry(AttributeEntry(name, value))
         None => ()
       }
   }

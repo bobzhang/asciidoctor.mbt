@@ -14,7 +14,7 @@ pub struct PathResolver {
 }
 
 ///|
-pub fn PathResolver::new(working_dir~ : String = "/") -> PathResolver {
+pub fn PathResolver::PathResolver(working_dir~ : String = "/") -> PathResolver {
   { working_dir, sys_cache: {}, web_cache: {}, }
 }
 

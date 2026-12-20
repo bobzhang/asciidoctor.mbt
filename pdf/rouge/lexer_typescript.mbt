@@ -33,7 +33,7 @@ fn typescript_common_states(lx : Lexer) -> Unit {
 ///|
 /// Rouge's `Typescript` (lexers/typescript.rb).
 pub fn typescript(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("typescript", options~)
+  let lx = Lexer("typescript", options~)
   javascript_states(lx, ts_words)
   typescript_common_states(lx)
   lx

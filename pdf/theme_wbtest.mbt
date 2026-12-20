@@ -13,7 +13,7 @@ fn test_doc(source : String) -> @core.Node {
   register()
   @asciidoctor.load(
     source,
-    options=@core.Options::new(backend="pdf", standalone=true),
+    options=@core.Options(backend="pdf", standalone=true),
   )
 }
 

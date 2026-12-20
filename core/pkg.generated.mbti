@@ -210,7 +210,7 @@ pub(all) struct AttributeEntry {
   value : String?
   negate : Bool
 }
-pub fn AttributeEntry::new(String, String?, negate? : Bool) -> Self
+pub fn AttributeEntry::AttributeEntry(String, String?, negate? : Bool) -> Self
 
 pub struct Attributes {
   mut entries : Array[AttributeEntry]?
@@ -334,7 +334,7 @@ pub struct CompositeConverter {
   handlers : Map[String, (Node) -> String]
   delegate : &Converter
 }
-pub fn CompositeConverter::new(&Converter, handlers? : Map[String, (Node) -> String]) -> Self
+pub fn CompositeConverter::CompositeConverter(&Converter, handlers? : Map[String, (Node) -> String]) -> Self
 pub impl Converter for CompositeConverter
 
 #derive(Eq, @debug.Debug)
@@ -408,10 +408,10 @@ pub(all) struct Cursor {
   path : String?
   mut lineno : Int32
 }
+pub fn Cursor::Cursor(file? : String, dir? : String, path? : String, lineno? : Int32) -> Self
 pub fn Cursor::advance(Self, Int32) -> Unit
 pub fn Cursor::dup(Self) -> Self
 pub fn Cursor::line_info(Self) -> String
-pub fn Cursor::new(file? : String, dir? : String, path? : String, lineno? : Int32) -> Self
 
 pub(all) struct DlistItem {
   terms : Array[Node]
@@ -427,15 +427,15 @@ pub(all) struct DocTitle {
   combined : String
   sanitized : Bool
 }
+pub fn DocTitle::DocTitle(String, sanitize? : Bool, separator? : String) -> Self
 pub fn DocTitle::has_subtitle(Self) -> Bool
-pub fn DocTitle::new(String, sanitize? : Bool, separator? : String) -> Self
 
 pub(all) struct DocinfoOptions {
   linkcss : Bool
   cdn_base_url : String
   self_closing_tag_slash : String
 }
-pub fn DocinfoOptions::new(linkcss? : Bool, cdn_base_url? : String, self_closing_tag_slash? : String) -> Self
+pub fn DocinfoOptions::DocinfoOptions(linkcss? : Bool, cdn_base_url? : String, self_closing_tag_slash? : String) -> Self
 
 pub(all) struct DocinfoProcessor {
   location : String
@@ -450,12 +450,13 @@ pub(all) struct ExtensionConfig {
   mut format : String?
   mut regexp : @regex.Regex?
 }
-pub fn ExtensionConfig::new(content_model? : ContentModel, positional_attrs? : Array[String], default_attrs? : Array[(String, String)], contexts? : Array[Context], format? : String, regexp? : @regex.Regex) -> Self
+pub fn ExtensionConfig::ExtensionConfig(content_model? : ContentModel, positional_attrs? : Array[String], default_attrs? : Array[(String, String)], contexts? : Array[Context], format? : String, regexp? : @regex.Regex) -> Self
 
 pub struct Extensions {
   mut document : Node?
   // private fields
 }
+pub fn Extensions::Extensions(group? : (Self) -> Unit) -> Self
 pub fn Extensions::activate(Self, Node) -> Self
 pub fn Extensions::add_group(Self, (Self) -> Unit) -> Unit
 pub fn Extensions::block(Self, String, (Node, Reader, Attributes) -> Node? raise, contexts? : Array[Context], content_model? : ContentModel, positional_attrs? : Array[String], default_attrs? : Array[(String, String)]) -> Unit
@@ -463,7 +464,6 @@ pub fn Extensions::block_macro(Self, String, (Node, String, Attributes) -> Node?
 pub fn Extensions::docinfo_processor(Self, (Node) -> String? raise, location? : String, prefer? : Bool) -> Unit
 pub fn Extensions::include_processor(Self, (Node, Reader, String, Attributes) -> Unit raise, handles? : (Node, String) -> Bool, prefer? : Bool) -> Unit
 pub fn Extensions::inline_macro(Self, String, (Node, String, Attributes) -> InlineResult? raise, format? : String, regexp? : @regex.Regex, content_model? : ContentModel, positional_attrs? : Array[String], default_attrs? : Array[(String, String)]) -> Unit raise ArgumentError
-pub fn Extensions::new(group? : (Self) -> Unit) -> Self
 pub fn Extensions::postprocessor(Self, (Node, String) -> String raise, prefer? : Bool) -> Unit
 pub fn Extensions::preprocessor(Self, (Node, Reader) -> Reader? raise, prefer? : Bool) -> Unit
 pub fn Extensions::tree_processor(Self, (Node) -> Node? raise, prefer? : Bool) -> Unit
@@ -488,7 +488,7 @@ pub(all) struct FormatOptions {
   css_mode : String?
   style : String?
 }
-pub fn FormatOptions::new(nowrap? : Bool, css_mode? : String, style? : String) -> Self
+pub fn FormatOptions::FormatOptions(nowrap? : Bool, css_mode? : String, style? : String) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum HeaderOption {
@@ -506,7 +506,7 @@ pub(all) struct HighlightOptions {
   start_line_number : Int32?
   style : String?
 }
-pub fn HighlightOptions::new(callouts? : Map[Int32, Array[(AttrVal, String)]], css_mode? : String, highlight_lines? : Array[Int32], number_lines? : String, start_line_number? : Int32, style? : String) -> Self
+pub fn HighlightOptions::HighlightOptions(callouts? : Map[Int32, Array[(AttrVal, String)]], css_mode? : String, highlight_lines? : Array[Int32], number_lines? : String, start_line_number? : Int32, style? : String) -> Self
 
 #derive(@debug.Debug)
 pub(all) struct ImageReference {
@@ -544,11 +544,11 @@ pub struct Logger {
   mut max_severity : Severity?
   // private fields
 }
+pub fn Logger::Logger((LogMessage) -> Unit, level? : Severity) -> Self
 pub fn Logger::add(Self, LogMessage) -> Unit
 pub fn Logger::is_debug(Self) -> Bool
 pub fn Logger::is_info(Self) -> Bool
 pub fn Logger::memory(Array[LogMessage]) -> Self
-pub fn Logger::new((LogMessage) -> Unit, level? : Severity) -> Self
 pub fn Logger::null() -> Self
 pub fn Logger::recording(Array[LogMessage], level~ : Severity) -> Self
 pub fn Logger::set_level(Self, Severity) -> Unit
@@ -558,9 +558,9 @@ pub struct MemoryVfs {
   working_dir : String
   home_dir : String
 }
+pub fn MemoryVfs::MemoryVfs(cwd? : String, home? : String) -> Self
 pub fn MemoryVfs::add_bytes(Self, String, Bytes) -> Unit
 pub fn MemoryVfs::add_text(Self, String, String) -> Unit
-pub fn MemoryVfs::new(cwd? : String, home? : String) -> Self
 pub impl Vfs for MemoryVfs
 
 pub(all) struct Node {
@@ -789,19 +789,19 @@ pub(all) struct Options {
   mut parent : Node?
   mut cursor : Cursor?
 }
-pub fn Options::new(attributes? : Array[(String, AttrVal)], safe? : Int32, backend? : String, doctype? : String, standalone? : Bool, base_dir? : String, to_file? : String, to_dir? : String, mkdirs? : Bool, sourcemap? : Bool, parse_header_only? : Bool, catalog_assets? : Bool, parse? : Bool, converter? : &Converter, extensions? : Extensions, vfs? : &Vfs, timings? : Timings) -> Self
+pub fn Options::Options(attributes? : Array[(String, AttrVal)], safe? : Int32, backend? : String, doctype? : String, standalone? : Bool, base_dir? : String, to_file? : String, to_dir? : String, mkdirs? : Bool, sourcemap? : Bool, parse_header_only? : Bool, catalog_assets? : Bool, parse? : Bool, converter? : &Converter, extensions? : Extensions, vfs? : &Vfs, timings? : Timings) -> Self
 
 pub struct PathResolver {
   mut working_dir : String
   // private fields
 }
+pub fn PathResolver::PathResolver(working_dir? : String) -> Self
 pub fn PathResolver::descends_from(Self, String, String) -> Int32?
 pub fn PathResolver::expand_path(Self, String) -> String
 pub fn PathResolver::is_absolute(Self, String) -> Bool
 pub fn PathResolver::is_root(Self, String) -> Bool
 pub fn PathResolver::is_unc(Self, String) -> Bool
 pub fn PathResolver::is_web_root(Self, String) -> Bool
-pub fn PathResolver::new(working_dir? : String) -> Self
 pub fn PathResolver::partition_path(Self, String, web? : Bool) -> (Array[String], String?)
 pub fn PathResolver::posixify(Self, String?) -> String
 pub fn PathResolver::relative_path(Self, String, String) -> String
@@ -822,6 +822,7 @@ pub struct Reader {
   mut unterminated : Bool
   // private fields
 }
+pub fn Reader::Reader(Array[String], cursor? : Cursor, normalize? : Bool) -> Self
 pub fn Reader::advance(Self) -> Bool
 pub fn Reader::cursor(Self) -> Cursor
 pub fn Reader::cursor_at_line(Self, Int32) -> Cursor
@@ -839,7 +840,6 @@ pub fn Reader::line_info(Self) -> String
 pub fn Reader::lineno(Self) -> Int32
 pub fn Reader::lines(Self) -> Array[String]
 pub fn Reader::mark(Self) -> Cursor
-pub fn Reader::new(Array[String], cursor? : Cursor, normalize? : Bool) -> Self
 pub fn Reader::new_preprocessor(Node, Array[String], cursor? : Cursor, normalize? : Bool) -> Self
 pub fn Reader::next_line_empty(Self) -> Bool
 pub fn Reader::path(Self) -> String
@@ -901,8 +901,8 @@ pub struct TableRows {
 }
 
 type Timings
+pub fn Timings::Timings(() -> Double) -> Self
 pub fn Timings::convert(Self) -> Double?
-pub fn Timings::new(() -> Double) -> Self
 pub fn Timings::parse(Self) -> Double?
 pub fn Timings::read(Self) -> Double?
 pub fn Timings::read_parse(Self) -> Double?

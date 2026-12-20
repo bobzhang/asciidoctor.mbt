@@ -6,7 +6,7 @@ struct DocBook5Converter {
 }
 
 ///|
-pub fn DocBook5Converter::new(
+pub fn DocBook5Converter::DocBook5Converter(
   backend~ : String = "docbook5",
 ) -> DocBook5Converter {
   { backend, asciimath_checked: false, }
@@ -30,7 +30,7 @@ fn factory(
   _htmlsyntax : String?,
   _doc : @core.Node,
 ) -> &@core.Converter {
-  DocBook5Converter::new(backend~)
+  DocBook5Converter(backend~)
 }
 
 ///|

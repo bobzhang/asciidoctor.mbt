@@ -30,7 +30,7 @@ test "the default fonts decode to the gem's files" {
 
 ///|
 test "a bundle of other files" {
-  let bundle = @fonts.Bundle::new([("a.txt", () => b"alpha")])
+  let bundle = @fonts.Bundle([("a.txt", () => b"alpha")])
   assert_eq(bundle.get("a.txt"), Some(b"alpha"))
   assert_eq(bundle.get("b.txt"), None)
   assert_eq(bundle.names(), ["a.txt"])

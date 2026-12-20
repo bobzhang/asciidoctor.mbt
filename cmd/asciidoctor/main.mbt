@@ -179,7 +179,7 @@ async fn invoke(opts : CliOptions) -> Int32 {
     } else {
       Warn
     }
-    @core.Logger::new(
+    @core.Logger(
       m => messages.push(m),
       level=opts.log_level.unwrap_or(default_level),
     )
@@ -197,14 +197,14 @@ async fn invoke(opts : CliOptions) -> Int32 {
     messages.clear()
   }
   let new_options = fn() {
-    @core.Options::new(
+    @core.Options(
       attributes=opts.attributes.map(a => (a.0, @core.AttrVal::Str(a.1))),
       safe=opts.safe,
       standalone=opts.standalone,
       base_dir?=opts.base_dir,
       sourcemap=opts.sourcemap,
       timings?=if opts.timings {
-        Some(@core.Timings::new(monotonic_seconds))
+        Some(@core.Timings(monotonic_seconds))
       } else {
         None
       },

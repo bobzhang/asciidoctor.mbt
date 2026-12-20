@@ -152,7 +152,7 @@ fn compile(pattern : String, flags : String) -> @regex.Regex {
 }
 
 ///|
-pub fn Lexer::new(
+pub fn Lexer::Lexer(
   tag : String,
   options~ : Map[String, String] = Map([]),
 ) -> Lexer {

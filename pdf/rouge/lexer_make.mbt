@@ -12,7 +12,7 @@ let make_functions : Array[String] = words(
 ///|
 /// Rouge's `Make` (lexers/make.rb): Makefiles, recipes lexed as shell.
 pub fn make(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("make", options~)
+  let lx = Lexer("make", options~)
   // the shell lexer of the recipes and assignments, kept for the lexer's
   // life and reset at each lex
   let sh = shell(copy_options(options))

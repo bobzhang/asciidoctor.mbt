@@ -23,7 +23,7 @@ fn vue_lookup_lang(lang : String) -> Delegatee {
 /// Rouge's `Vue` (lexers/vue.rb): single-file components, an `HTML`
 /// subclass.
 pub fn vue(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("vue", options~)
+  let lx = Lexer("vue", options~)
   let vars = html_states(lx)
   let js = javascript(lx.options.copy())
   lx.start(fn(_) { js.reset() })

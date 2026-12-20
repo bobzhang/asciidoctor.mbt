@@ -103,7 +103,7 @@ priv struct CliOptions {
 }
 
 ///|
-fn CliOptions::new() -> CliOptions {
+fn CliOptions::CliOptions() -> CliOptions {
   {
     attributes: [],
     input_files: [],
@@ -349,7 +349,7 @@ fn rewrite_theme(args : Array[String]) -> Array[String] {
 /// (`-qn`) or take an attached value (`-Ssafe`), and `--` ends the options.
 /// Input files are not checked here.
 fn parse_args(args : Array[String]) -> CliCommand raise CliError {
-  let opts = CliOptions::new()
+  let opts = CliOptions()
   let inputs = []
   // pending arguments, processed front to back (short clusters are pushed
   // back)

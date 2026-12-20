@@ -9,7 +9,7 @@
 /// path.
 fn theme_files(doc : @core.Node) -> @theme.Files {
   let vfs = doc.vfs()
-  @theme.Files::new(
+  @theme.Files(
     read=path => vfs.read(path).map(@core.decode_text),
     cwd=vfs.cwd(),
     home=vfs.home(),
@@ -49,7 +49,7 @@ fn load_document_theme(doc : @core.Node) -> @theme.Theme {
               "WARNING could not load the pdf_theme option because of \{e}; reverting to default theme at <document>",
             )
             @theme.load_theme(files) catch {
-              _ => @theme.Theme::new()
+              _ => @theme.Theme()
             }
           }
         },
@@ -69,7 +69,7 @@ fn load_document_theme(doc : @core.Node) -> @theme.Theme {
             "WARNING could not locate or load \{where_} because of \{e}; reverting to default theme at <document>",
           )
           @theme.load_theme(files) catch {
-            _ => @theme.Theme::new()
+            _ => @theme.Theme()
           }
         }
       }
@@ -80,7 +80,7 @@ fn load_document_theme(doc : @core.Node) -> @theme.Theme {
         Some("default-for-print")
       }
       @theme.load_theme(files, theme_name?=name) catch {
-        _ => @theme.Theme::new()
+        _ => @theme.Theme()
       }
     }
   }

@@ -157,6 +157,7 @@ pub struct Lexer {
   options : Map[String, String]
   // private fields
 }
+pub fn Lexer::Lexer(String, options? : Map[String, String]) -> Self
 pub fn Lexer::append(Self, String, (StateBuilder) -> Unit) -> Unit
 pub fn Lexer::bool_option(Self, String, Bool) -> Bool
 pub fn Lexer::continue_lex(Self, String, (String, String) -> Unit) -> Unit
@@ -168,7 +169,6 @@ pub fn Lexer::in_state(Self, String) -> Bool
 pub fn Lexer::lex(Self, String, (String, String) -> Unit) -> Unit
 pub fn Lexer::lexer_option(Self, String) -> Self?
 pub fn Lexer::list_option(Self, String) -> Array[String]?
-pub fn Lexer::new(String, options? : Map[String, String]) -> Self
 pub fn Lexer::pop(Self, times? : Int32) -> Unit
 pub fn Lexer::prepend(Self, String, (StateBuilder) -> Unit) -> Unit
 pub fn Lexer::push(Self, String) -> Unit

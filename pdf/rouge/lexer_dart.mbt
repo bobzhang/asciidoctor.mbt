@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `Dart` (lexers/dart.rb).
 pub fn dart(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("dart", options~)
+  let lx = Lexer("dart", options~)
   let keywords = words(
     (
       #|as assert await break case catch continue default do else finally for

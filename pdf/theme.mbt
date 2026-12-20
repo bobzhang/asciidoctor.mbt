@@ -7,7 +7,7 @@
 
 ///|
 /// The theme of the conversion in progress.
-let current_theme : Ref[@theme.Theme] = { val: @theme.Theme::new(), }
+let current_theme : Ref[@theme.Theme] = { val: @theme.Theme(), }
 
 ///|
 /// `self`, else `other` (Ruby's `a || b` on optional values).

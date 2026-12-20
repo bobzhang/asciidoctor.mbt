@@ -31,35 +31,35 @@ fn sys(
 
 ///|
 test "Web Paths: target with absolute path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path("/images"), content="/images")
   inspect(r.web_path("/images", start=""), content="/images")
 }
 
 ///|
 test "Web Paths: target with relative path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path("images"), content="images")
   inspect(r.web_path("images", start=""), content="images")
 }
 
 ///|
 test "Web Paths: target with hidden relative path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path(".images"), content=".images")
   inspect(r.web_path(".images", start=""), content=".images")
 }
 
 ///|
 test "Web Paths: target with path relative to current directory" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path("./images"), content="./images")
   inspect(r.web_path("./images", start=""), content="./images")
 }
 
 ///|
 test "Web Paths: target with absolute path ignores start path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path("/images", start="foo"), content="/images")
   inspect(r.web_path("/images", start="/foo"), content="/images")
   inspect(r.web_path("/images", start="./foo"), content="/images")
@@ -67,7 +67,7 @@ test "Web Paths: target with absolute path ignores start path" {
 
 ///|
 test "Web Paths: target with relative path appended to start path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path("images", start="assets"), content="assets/images")
   inspect(r.web_path("images", start="/assets"), content="/assets/images")
   inspect(r.web_path("images", start="./assets"), content="./assets/images")
@@ -77,7 +77,7 @@ test "Web Paths: target with relative path appended to start path" {
 
 ///|
 test "Web Paths: target with path relative to current directory appended to start path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path("./images", start="assets"), content="assets/images")
   inspect(r.web_path("./images", start="/assets"), content="/assets/images")
   inspect(r.web_path("./images", start="./assets"), content="./assets/images")
@@ -85,7 +85,7 @@ test "Web Paths: target with path relative to current directory appended to star
 
 ///|
 test "Web Paths: target with relative path appended to url start path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.web_path("images", start="http://www.example.com/assets"),
     content="http://www.example.com/assets/images",
@@ -94,13 +94,13 @@ test "Web Paths: target with relative path appended to url start path" {
 
 ///|
 test "Web Paths: normalize target" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path("../images/../images"), content="../images")
 }
 
 ///|
 test "Web Paths: append target to start path and normalize" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.web_path("../images/../images", start="../images"),
     content="../images",
@@ -110,21 +110,21 @@ test "Web Paths: append target to start path and normalize" {
 
 ///|
 test "Web Paths: normalize parent directory that follows root" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(r.web_path("/../tiger.png"), content="/tiger.png")
   inspect(r.web_path("/../../tiger.png"), content="/tiger.png")
 }
 
 ///|
 test "Web Paths: uses start when target is empty" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   // web_path(nil, start) has no counterpart (target is a String); "" covers both
   inspect(r.web_path("", start="assets/images"), content="assets/images")
 }
 
 ///|
 test "Web Paths: URL encode spaces in path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.web_path("lots of images", start="assets and stuff"),
     content="assets%20and%20stuff/lots%20of%20images",
@@ -133,7 +133,7 @@ test "Web Paths: URL encode spaces in path" {
 
 ///|
 test "System Paths: raises security error if jail is not an absolute path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   try r.system_path(Some("images/tiger.png"), start="/etc", jail="foo") catch {
     @core.SecurityError(_) => ()
   } noraise {
@@ -143,7 +143,7 @@ test "System Paths: raises security error if jail is not an absolute path" {
 
 ///|
 test "System Paths: prevents access to paths outside of jail" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   debug_inspect(
     sys(
       r,
@@ -185,7 +185,7 @@ test "System Paths: prevents access to paths outside of jail" {
 
 ///|
 test "System Paths: throws exception for illegal path access if recover is false" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   try
     r.system_path(
       Some("../../../../../css"),
@@ -202,7 +202,7 @@ test "System Paths: throws exception for illegal path access if recover is false
 
 ///|
 test "System Paths: resolves start path if target is empty" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(Some(""), start="\{jail}/assets/stylesheets", jail~),
     content="/home/doctor/docs/assets/stylesheets",
@@ -215,7 +215,7 @@ test "System Paths: resolves start path if target is empty" {
 
 ///|
 test "System Paths: expands parent references in start path if target is empty" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(Some(""), start="\{jail}/assets/../stylesheets", jail~),
     content="/home/doctor/docs/stylesheets",
@@ -224,7 +224,7 @@ test "System Paths: expands parent references in start path if target is empty" 
 
 ///|
 test "System Paths: expands parent references in start path if target is not empty" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(
       Some("site.css"),
@@ -237,7 +237,7 @@ test "System Paths: expands parent references in start path if target is not emp
 
 ///|
 test "System Paths: resolves start path if target is dot" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(Some("."), start="\{jail}/assets/stylesheets", jail~),
     content="/home/doctor/docs/assets/stylesheets",
@@ -250,7 +250,7 @@ test "System Paths: resolves start path if target is dot" {
 
 ///|
 test "System Paths: treats absolute target outside of jail as relative when jail is specified" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   debug_inspect(
     sys(r, Some("/"), start="\{jail}/assets/stylesheets", jail~),
     content=(
@@ -282,7 +282,7 @@ test "System Paths: treats absolute target outside of jail as relative when jail
 
 ///|
 test "System Paths: allows use of absolute target or start if resolved path is sub-path of jail" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   let expected = "/home/doctor/docs/my/path"
   assert_eq(r.system_path(Some("\{jail}/my/path"), start="", jail~), expected)
   assert_eq(r.system_path(Some("\{jail}/my/path"), jail~), expected)
@@ -305,7 +305,7 @@ test "System Paths: allows use of absolute target or start if resolved path is s
 
 ///|
 test "System Paths: uses jail path if start path is empty" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(Some("images/tiger.png"), start="", jail~),
     content="/home/doctor/docs/images/tiger.png",
@@ -318,7 +318,7 @@ test "System Paths: uses jail path if start path is empty" {
 
 ///|
 test "System Paths: warns if start is not contained within jail" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   debug_inspect(
     sys(r, Some("images/tiger.png"), start="/etc", jail~),
     content=(
@@ -341,7 +341,7 @@ test "System Paths: warns if start is not contained within jail" {
 
 ///|
 test "System Paths: allows start path to be parent of jail if resolved target is inside jail" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(Some("foo/path"), start=jail, jail="\{jail}/foo"),
     content="/home/doctor/docs/foo/path",
@@ -350,7 +350,7 @@ test "System Paths: allows start path to be parent of jail if resolved target is
 
 ///|
 test "System Paths: relocates target to jail if resolved value fails outside of jail" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   debug_inspect(
     sys(r, Some("bar/baz.adoc"), start=jail, jail="\{jail}/foo"),
     content=(
@@ -364,7 +364,7 @@ test "System Paths: relocates target to jail if resolved value fails outside of 
 
 ///|
 test "System Paths: raises security error if start is not contained within jail and recover is disabled" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   for target in ["images/tiger.png", "."] {
     try r.system_path(Some(target), start="/etc", jail~, recover=false) catch {
       @core.SecurityError(_) => ()
@@ -376,7 +376,7 @@ test "System Paths: raises security error if start is not contained within jail 
 
 ///|
 test "System Paths: expands parent references in absolute path if jail is not specified" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(Some("/usr/share/../../etc/stylesheet.css")),
     content="/etc/stylesheet.css",
@@ -385,7 +385,7 @@ test "System Paths: expands parent references in absolute path if jail is not sp
 
 ///|
 test "System Paths: resolves absolute directory if jail is not specified" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(
       Some("/usr/share/stylesheet.css"),
@@ -397,7 +397,7 @@ test "System Paths: resolves absolute directory if jail is not specified" {
 
 ///|
 test "System Paths: resolves ancestor directory of start if jail is not specified" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(
       Some("../../../../../usr/share/stylesheet.css"),
@@ -409,7 +409,7 @@ test "System Paths: resolves ancestor directory of start if jail is not specifie
 
 ///|
 test "System Paths: resolves absolute path if start is absolute and target is relative" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(Some("assets/stylesheet.css"), start="/usr/share"),
     content="/usr/share/assets/stylesheet.css",
@@ -418,7 +418,7 @@ test "System Paths: resolves absolute path if start is absolute and target is re
 
 ///|
 test "System Paths: resolves UNC path if start is absolute and target is relative" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(
       Some("assets/stylesheet.css"),
@@ -430,7 +430,7 @@ test "System Paths: resolves UNC path if start is absolute and target is relativ
 
 ///|
 test "System Paths: resolves UNC path if target is posix-style UNC path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.system_path(Some("//server/docs/output.html")),
     content="//server/docs/output.html",
@@ -439,7 +439,7 @@ test "System Paths: resolves UNC path if target is posix-style UNC path" {
 
 ///|
 test "System Paths: resolves relative target relative to current directory if start is empty" {
-  let r = @core.PathResolver::new(working_dir="/work/dir")
+  let r = @core.PathResolver(working_dir="/work/dir")
   inspect(
     r.system_path(Some("images/tiger.png"), start=""),
     content="/work/dir/images/tiger.png",
@@ -452,7 +452,7 @@ test "System Paths: resolves relative target relative to current directory if st
 
 ///|
 test "System Paths: resolves relative hidden target relative to current directory if start is empty" {
-  let r = @core.PathResolver::new(working_dir="/work/dir")
+  let r = @core.PathResolver(working_dir="/work/dir")
   inspect(
     r.system_path(Some(".images/tiger.png"), start=""),
     content="/work/dir/.images/tiger.png",
@@ -465,7 +465,7 @@ test "System Paths: resolves relative hidden target relative to current director
 
 ///|
 test "System Paths: resolves and normalizes start when target is empty" {
-  let r = @core.PathResolver::new(working_dir="/work/dir")
+  let r = @core.PathResolver(working_dir="/work/dir")
   inspect(
     r.system_path(Some(""), start="/home/doctor/docs"),
     content="/home/doctor/docs",
@@ -496,7 +496,7 @@ test "System Paths: resolves and normalizes start when target is empty" {
 
 ///|
 test "System Paths: should calculate relative path" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   let filename = r.system_path(Some("part1/chapter1/section1.adoc"), jail~)
   inspect(filename, content="/home/doctor/docs/part1/chapter1/section1.adoc")
   inspect(
@@ -507,7 +507,7 @@ test "System Paths: should calculate relative path" {
 
 ///|
 test "System Paths: should resolve relative path to filename outside of base directory" {
-  let r = @core.PathResolver::new()
+  let r = @core.PathResolver()
   inspect(
     r.relative_path("/home/shared/partials", "/home/user/docs"),
     content="../../shared/partials",
@@ -518,7 +518,7 @@ test "System Paths: should resolve relative path to filename outside of base dir
 test "System Paths: should resolve relative path relative to base dir in unsafe mode" {
   let doc = @core.new_document(
     Some([]),
-    @core.Options::new(base_dir="/base", safe=@core.SAFE_UNSAFE),
+    @core.Options(base_dir="/base", safe=@core.SAFE_UNSAFE),
   )
   inspect(
     doc.normalize_system_path("tiger.png", start="images"),
@@ -530,7 +530,7 @@ test "System Paths: should resolve relative path relative to base dir in unsafe 
 test "System Paths: should resolve absolute path as absolute in unsafe mode" {
   let doc = @core.new_document(
     Some([]),
-    @core.Options::new(base_dir="/base", safe=@core.SAFE_UNSAFE),
+    @core.Options(base_dir="/base", safe=@core.SAFE_UNSAFE),
   )
   inspect(
     doc.normalize_system_path("tiger.png", start="/etc/images"),
@@ -542,7 +542,7 @@ test "System Paths: should resolve absolute path as absolute in unsafe mode" {
 // Not in paths_test.rb: direct checks of the helper methods, with expected
 // values taken from running Ruby Asciidoctor's PathResolver.
 test "PathResolver helpers: partition_path, expand_path, descends_from" {
-  let r = @core.PathResolver::new(working_dir="/w")
+  let r = @core.PathResolver(working_dir="/w")
   debug_inspect(
     r.partition_path("/a/./b/../c"),
     content=(

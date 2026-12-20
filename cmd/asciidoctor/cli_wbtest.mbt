@@ -34,7 +34,7 @@ fn parse(args : Array[String]) -> String {
     Version => "Version"
     Usage => "Usage"
     Convert(o) => {
-      let d = CliOptions::new()
+      let d = CliOptions()
       let lines = ["Convert"]
       let add = fn(name : String, value : String) {
         lines.push("  \{name}: \{value}")

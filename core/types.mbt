@@ -259,7 +259,7 @@ pub(all) struct Cursor {
 }
 
 ///|
-pub fn Cursor::new(
+pub fn Cursor::Cursor(
   file? : String,
   dir? : String,
   path? : String,

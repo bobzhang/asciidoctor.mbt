@@ -30,7 +30,7 @@ pub(all) struct HighlightOptions {
 ///|
 /// Creates highlight options (defaults as Ruby's opts Hash with no entries,
 /// except `css_mode`, which Asciidoctor always sets).
-pub fn HighlightOptions::new(
+pub fn HighlightOptions::HighlightOptions(
   callouts? : CalloutMarks,
   css_mode~ : String = "class",
   highlight_lines? : Array[Int32],
@@ -60,7 +60,7 @@ pub(all) struct FormatOptions {
 }
 
 ///|
-pub fn FormatOptions::new(
+pub fn FormatOptions::FormatOptions(
   nowrap~ : Bool = false,
   css_mode? : String,
   style? : String,
@@ -80,7 +80,7 @@ pub(all) struct DocinfoOptions {
 }
 
 ///|
-pub fn DocinfoOptions::new(
+pub fn DocinfoOptions::DocinfoOptions(
   linkcss~ : Bool = false,
   cdn_base_url~ : String = "https://cdnjs.cloudflare.com/ajax/libs",
   self_closing_tag_slash~ : String = "",

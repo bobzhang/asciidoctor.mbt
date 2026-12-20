@@ -60,7 +60,7 @@ fn parse_table(
     td.has_header_option = ImplicitHeader
     implicit_header = true
   }
-  let parser_ctx = TableParserContext::new(table_reader, table, attributes)
+  let parser_ctx = TableParserContext(table_reader, table, attributes)
   let format = parser_ctx.format
   let mut loop_idx = -1
   let mut implicit_header_boundary : Int32? = None

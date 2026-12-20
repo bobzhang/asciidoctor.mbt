@@ -7,7 +7,7 @@ fn rx_search(pattern : String, s : String, flags~ : String = "") -> Bool {
 ///|
 /// Rouge's `Swift` (lexers/swift.rb).
 pub fn swift(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("swift", options~)
+  let lx = Lexer("swift", options~)
   let id_head = rx("_|(?!\\p{Mc})\\p{Alpha}|[^\\u0000-\\uFFFF]")
   let id_rest = rx("[\\p{Alnum}_]|[^\\u0000-\\uFFFF]")
   let id = rx("\{id_head}\{id_rest}*")

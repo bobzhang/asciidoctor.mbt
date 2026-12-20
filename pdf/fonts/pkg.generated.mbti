@@ -10,11 +10,11 @@ pub fn inflate_armoured(Array[Bytes]) -> Bytes
 
 // Types and methods
 type Bundle
+pub fn Bundle::Bundle(Array[(String, () -> Bytes)]) -> Self
 pub fn Bundle::contains(Self, String) -> Bool
 pub fn Bundle::from_armoured(Array[(String, () -> Array[Bytes])]) -> Self
 pub fn Bundle::get(Self, String) -> Bytes?
 pub fn Bundle::names(Self) -> Array[String]
-pub fn Bundle::new(Array[(String, () -> Bytes)]) -> Self
 
 // Type aliases
 

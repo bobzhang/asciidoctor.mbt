@@ -1,7 +1,7 @@
 ///|
 /// Rouge's `D` (lexers/d.rb).
 pub fn d(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("d", options~)
+  let lx = Lexer("d", options~)
   let keywords = words(
     (
       #|abstract alias align asm assert auto body

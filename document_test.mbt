@@ -14,20 +14,20 @@ test "safe mode level set to SECURE by default" {
 test "safe mode level set using string" {
   // the MoonBit option is an Int; names are resolved with safe_mode_value_for_name
   let doc = empty_document(
-    options=@core.Options::new(safe?=@core.safe_mode_value_for_name("server")),
+    options=@core.Options(safe?=@core.safe_mode_value_for_name("server")),
   )
   assert_eq(doc.safe(), @core.SAFE_SERVER)
   let doc = empty_document(
-    options=@core.Options::new(safe?=@core.safe_mode_value_for_name("foo")),
+    options=@core.Options(safe?=@core.safe_mode_value_for_name("foo")),
   )
   assert_eq(doc.safe(), @core.SAFE_SECURE)
 }
 
 ///|
 test "safe mode level set using integer" {
-  let doc = empty_document(options=@core.Options::new(safe=10))
+  let doc = empty_document(options=@core.Options(safe=10))
   assert_eq(doc.safe(), @core.SAFE_SERVER)
-  let doc = empty_document(options=@core.Options::new(safe=100))
+  let doc = empty_document(options=@core.Options(safe=100))
   inspect(doc.safe(), content="100")
   debug_inspect(doc.attributes.get("safe-mode-level"), content="Some(Int(100))")
   // Ruby: the name of an unrecognized level is nil, so safe-mode-name is unset
@@ -48,7 +48,7 @@ test "safe mode attributes are set on document" {
 
 ///|
 test "safe mode level can be set in the constructor" {
-  let doc = new_document(Some([]), @core.Options::new(safe=@core.SAFE_SAFE))
+  let doc = new_document(Some([]), @core.Options(safe=@core.SAFE_SAFE))
   assert_eq(doc.safe(), @core.SAFE_SAFE)
 }
 
@@ -56,7 +56,7 @@ test "safe mode level can be set in the constructor" {
 test "toc and sectnums should be enabled by default in DocBook backend" {
   let doc = document_from_string(
     "content",
-    options=@core.Options::new(backend="docbook"),
+    options=@core.Options(backend="docbook"),
   )
   assert_true(doc.has_attr("toc"))
   assert_true(doc.has_attr("sectnums"))
@@ -69,7 +69,7 @@ test "toc and sectnums should be enabled by default in DocBook backend" {
 test "maxdepth attribute should be set on asciidoc-toc and asciidoc-numbered processing instructions in DocBook backend" {
   let doc = document_from_string(
     "content",
-    options=@core.Options::new(backend="docbook", attributes=[
+    options=@core.Options(backend="docbook", attributes=[
       ("toclevels", Str("1")),
       ("sectnumlevels", Str("1")),
     ]),
@@ -90,7 +90,7 @@ test "should be able to disable toc and sectnums in document header in DocBook b
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(backend="docbook"),
+    options=@core.Options(backend="docbook"),
   )
   assert_false(doc.has_attr("toc"))
   assert_false(doc.has_attr("sectnums"))
@@ -106,7 +106,7 @@ test "noheader attribute should suppress info element when converting to DocBook
     #|
   let result = document_from_string(
     input,
-    options=@core.Options::new(backend="docbook"),
+    options=@core.Options(backend="docbook"),
   ).convert()
   assert_true(result.contains("<article "))
   assert_false(result.contains("<info>"))
@@ -116,7 +116,7 @@ test "noheader attribute should suppress info element when converting to DocBook
 test "should be able to disable section numbering using numbered attribute in document header in DocBook backend" {
   let doc = document_from_string(
     "= Document Title\n:numbered!:\n",
-    options=@core.Options::new(backend="docbook"),
+    options=@core.Options(backend="docbook"),
   )
   assert_false(doc.has_attr("sectnums"))
 }
@@ -141,7 +141,7 @@ test "convert methods on built-in converter are registered by default" {
 test "convert methods on built-in converter are registered when backend is docbook5" {
   let doc = document_from_string(
     "",
-    options=@core.Options::new(attributes=[("backend", Str("docbook5"))]),
+    options=@core.Options(attributes=[("backend", Str("docbook5"))]),
   )
   debug_inspect(
     doc.attributes.get("backend"),
@@ -200,7 +200,7 @@ test "should not enable compat mode for document with legacy doctitle if compat 
 test "should not enable compat mode for document with legacy doctitle if compat mode is locked by API" {
   let doc = document_from_string(
     legacy_doctitle_input,
-    options=@core.Options::new(attributes=[("compat-mode", Nil)]),
+    options=@core.Options(attributes=[("compat-mode", Nil)]),
   )
   assert_true(doc.attribute_locked("compat-mode"))
   debug_inspect(doc.attr("compat-mode"), content="None")
@@ -209,17 +209,14 @@ test "should not enable compat mode for document with legacy doctitle if compat 
 
 ///|
 test "title partition API with default separator" {
-  let title = @core.DocTitle::new("Main Title: And More: Subtitle")
+  let title = @core.DocTitle("Main Title: And More: Subtitle")
   inspect(title.main, content="Main Title: And More")
   debug_inspect(title.subtitle, content="Some(\"Subtitle\")")
 }
 
 ///|
 test "title partition API with custom separator" {
-  let title = @core.DocTitle::new(
-    "Main Title:: And More:: Subtitle",
-    separator="::",
-  )
+  let title = @core.DocTitle("Main Title:: And More:: Subtitle", separator="::")
   inspect(title.main, content="Main Title:: And More")
   debug_inspect(title.subtitle, content="Some(\"Subtitle\")")
 }
@@ -277,7 +274,7 @@ test "should not honor custom separator for doctitle if attribute is locked by A
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(attributes=[("title-separator", Str(" -"))]),
+    options=@core.Options(attributes=[("title-separator", Str(" -"))]),
   )
   let title = doc.doctitle_partitioned(sanitize=true).unwrap()
   assert_true(title.has_subtitle())
@@ -505,7 +502,7 @@ test "should substitute attribute reference in implicit document title for attri
   let (doc, messages) = @core.with_memory_logger(() => {
     document_from_string(
       input,
-      options=@core.Options::new(attributes=[("attribute-missing", Str("warn"))]),
+      options=@core.Options(attributes=[("attribute-missing", Str("warn"))]),
     )
   })
   assert_true(messages.is_empty())
@@ -525,7 +522,7 @@ test "should not warn if implicit document title contains attribute reference fo
   let (doc, messages) = @core.with_memory_logger(() => {
     document_from_string(
       input,
-      options=@core.Options::new(attributes=[("attribute-missing", Str("warn"))]),
+      options=@core.Options(attributes=[("attribute-missing", Str("warn"))]),
     )
   })
   assert_true(messages.is_empty())
@@ -550,7 +547,7 @@ test "should recognize document title when preceded by blank lines" {
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(safe=@core.SAFE_SAFE),
+    options=@core.Options(safe=@core.SAFE_SAFE),
   )
   assert_true(doc.has_header())
   debug_inspect(doc.doctitle(), content="Some(\"Title\")")
@@ -574,7 +571,7 @@ test "should recognize document title when preceded by blank lines introduced by
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(safe=@core.SAFE_SAFE),
+    options=@core.Options(safe=@core.SAFE_SAFE),
   )
   assert_true(doc.has_header())
   debug_inspect(doc.doctitle(), content="Some(\"Title\")")
@@ -596,7 +593,7 @@ test "should recognize document title when preceded by blank lines after an attr
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(safe=@core.SAFE_SAFE),
+    options=@core.Options(safe=@core.SAFE_SAFE),
   )
   assert_true(doc.has_header())
   debug_inspect(doc.doctitle(), content="Some(\"Title\")")
@@ -611,7 +608,7 @@ test "document with multiline attribute entry but only one line should not crash
 
 ///|
 test "should not choke on empty source" {
-  let doc = new_document(Some([]), @core.Options::new())
+  let doc = new_document(Some([]), @core.Options())
   assert_true(doc.blocks.is_empty())
   debug_inspect(doc.doctitle(), content="None")
   assert_false(doc.has_header())
@@ -620,7 +617,7 @@ test "should not choke on empty source" {
 
 ///|
 test "should not choke on nil source" {
-  let doc = new_document(None, @core.Options::new())
+  let doc = new_document(None, @core.Options())
   assert_true(doc.blocks.is_empty())
   debug_inspect(doc.doctitle(), content="None")
   assert_false(doc.has_header())
@@ -652,10 +649,7 @@ test "should process author defined by attribute when implicit doctitle is absen
     #|
     #|{lastname}, {firstname} ({authorinitials})
     #|
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(standalone=false),
-  )
+  let doc = document_from_string(input, options=@core.Options(standalone=false))
   debug_inspect(doc.attr("author"), content="Some(\"Doc Writer\")")
   debug_inspect(doc.attr("author_1"), content="None")
   debug_inspect(doc.attr("lastname"), content="Some(\"Writer\")")
@@ -673,10 +667,7 @@ test "should process author and authorinitials defined by attribute when implici
     #|
     #|{lastname}, {firstname} ({authorinitials})
     #|
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(standalone=false),
-  )
+  let doc = document_from_string(input, options=@core.Options(standalone=false))
   debug_inspect(doc.attr("author"), content="Some(\"Doc Writer\")")
   debug_inspect(doc.attr("authorinitials"), content="Some(\"DOC\")")
   debug_inspect(doc.attributes.get("authorcount"), content="Some(Int(1))")
@@ -690,10 +681,7 @@ test "should process authors defined by attribute when implicit doctitle is abse
     #|
     #|{lastname}, {firstname} ({authorinitials})
     #|
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(standalone=false),
-  )
+  let doc = document_from_string(input, options=@core.Options(standalone=false))
   let names = [
     "author", "authors", "author_1", "lastname", "lastname_1", "firstname", "firstname_1",
     "authorinitials", "authorinitials_1", "author_2", "authorinitials_2",
@@ -728,10 +716,7 @@ test "should process authors and authorinitials defined by attribute when implic
     #|
     #|{lastname}, {firstname} ({authorinitials})
     #|
-  let doc = document_from_string(
-    input,
-    options=@core.Options::new(standalone=false),
-  )
+  let doc = document_from_string(input, options=@core.Options(standalone=false))
   debug_inspect(doc.attr("author"), content="Some(\"Doc Writer\")")
   debug_inspect(doc.attr("author_1"), content="Some(\"Doc Writer\")")
   // FIXME (upstream) this should be DOC
@@ -808,7 +793,7 @@ test "with header footer" {
 test "should create embedded document if standalone option passed to constructor is false" {
   let doc = new_document(
     Some(["= Document Title", "", "content"]),
-    @core.Options::new(standalone=false),
+    @core.Options(standalone=false),
   ).parse()
   assert_true(doc.has_attr("embedded"))
   inspect(
@@ -825,7 +810,7 @@ test "should create embedded document if standalone option passed to constructor
 test "should create embedded document if standalone option passed to convert method is false" {
   let doc = new_document(
     Some(["= Document Title", "", "content"]),
-    @core.Options::new(standalone=true),
+    @core.Options(standalone=true),
   ).parse()
   assert_false(doc.has_attr("embedded"))
   inspect(
@@ -850,7 +835,7 @@ test "parse header only" {
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(parse_header_only=true),
+    options=@core.Options(parse_header_only=true),
   )
   debug_inspect(doc.doctitle(), content="Some(\"Document Title\")")
   debug_inspect(doc.author(), content="Some(\"Author Name\")")
@@ -871,7 +856,7 @@ test "should parse header only when docytpe is manpage" {
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(parse_header_only=true),
+    options=@core.Options(parse_header_only=true),
   )
   debug_inspect(doc.doctitle(), content="Some(\"cmd(1)\")")
   debug_inspect(doc.author(), content="Some(\"Author Name\")")
@@ -890,10 +875,7 @@ test "should not warn when parsing header only when docytpe is manpage and body 
     #|:doctype: manpage
     #|
   let (doc, messages) = @core.with_memory_logger(() => {
-    document_from_string(
-      input,
-      options=@core.Options::new(parse_header_only=true),
-    )
+    document_from_string(input, options=@core.Options(parse_header_only=true))
   })
   assert_true(messages.is_empty())
   debug_inspect(doc.doctitle(), content="Some(\"cmd(1)\")")
@@ -976,7 +958,7 @@ test "should return nil if there is already an entry for ID in the :refs table" 
 ///|
 test "should record imagesdir when image is registered with catalog" {
   let doc = empty_document(
-    options=@core.Options::new(
+    options=@core.Options(
       attributes=[("imagesdir", Str("img"))],
       catalog_assets=true,
     ),
@@ -1002,7 +984,7 @@ test "should catalog assets inside nested document" {
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(catalog_assets=true),
+    options=@core.Options(catalog_assets=true),
   )
   debug_inspect(
     doc.catalog().images.map(i => i.target),
@@ -1017,7 +999,7 @@ test "should catalog assets inside nested document" {
 test "xhtml5 backend should map to html5 and set htmlsyntax to xml" {
   let doc = document_from_string(
     "content",
-    options=@core.Options::new(backend="xhtml5"),
+    options=@core.Options(backend="xhtml5"),
   )
   inspect(doc.backend(), content="html5")
   debug_inspect(doc.attr("htmlsyntax"), content="Some(\"xml\")")
@@ -1027,7 +1009,7 @@ test "xhtml5 backend should map to html5 and set htmlsyntax to xml" {
 test "xhtml backend should map to html5 and set htmlsyntax to xml" {
   let doc = document_from_string(
     "content",
-    options=@core.Options::new(backend="xhtml"),
+    options=@core.Options(backend="xhtml"),
   )
   inspect(doc.backend(), content="html5")
   debug_inspect(doc.attr("htmlsyntax"), content="Some(\"xml\")")
@@ -1037,7 +1019,7 @@ test "xhtml backend should map to html5 and set htmlsyntax to xml" {
 test "honor htmlsyntax attribute passed via API if backend is html" {
   let doc = document_from_string(
     "---",
-    options=@core.Options::new(safe=@core.SAFE_SAFE, attributes=[
+    options=@core.Options(safe=@core.SAFE_SAFE, attributes=[
       ("htmlsyntax", Str("xml")),
     ]),
   )
@@ -1056,7 +1038,7 @@ test "honor htmlsyntax attribute in document header if followed by backend attri
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(safe=@core.SAFE_SAFE),
+    options=@core.Options(safe=@core.SAFE_SAFE),
   )
   inspect(doc.backend(), content="html5")
   debug_inspect(doc.attr("htmlsyntax"), content="Some(\"xml\")")
@@ -1073,7 +1055,7 @@ test "does not honor htmlsyntax attribute in document header if not followed by 
     #|
   let result = convert_string_to_embedded(
     input,
-    options=@core.Options::new(safe=@core.SAFE_SAFE),
+    options=@core.Options(safe=@core.SAFE_SAFE),
   )
   inspect(result, content="<hr>")
 }
@@ -1093,7 +1075,7 @@ test "should apply replacements substitution to value of mantitle attribute used
     #|
   let doc = @asciidoctor.load(
     input,
-    options=@core.Options::new(backend="docbook", standalone=true),
+    options=@core.Options(backend="docbook", standalone=true),
   )
   debug_inspect(doc.attr("mantitle"), content="Some(\"foo\\\\--bar\")")
   let result = doc.convert()
@@ -1103,14 +1085,14 @@ test "should apply replacements substitution to value of mantitle attribute used
 
 ///|
 test "should be able to set backend using :backend option key" {
-  let doc = empty_document(options=@core.Options::new(backend="html5"))
+  let doc = empty_document(options=@core.Options(backend="html5"))
   debug_inspect(doc.attributes.get("backend"), content="Some(Str(\"html5\"))")
 }
 
 ///|
 test ":backend option should override backend attribute" {
   let doc = empty_document(
-    options=@core.Options::new(backend="html5", attributes=[
+    options=@core.Options(backend="html5", attributes=[
       ("backend", Str("docbook5")),
     ]),
   )
@@ -1119,14 +1101,14 @@ test ":backend option should override backend attribute" {
 
 ///|
 test "should be able to set doctype using :doctype option key" {
-  let doc = empty_document(options=@core.Options::new(doctype="book"))
+  let doc = empty_document(options=@core.Options(doctype="book"))
   debug_inspect(doc.attributes.get("doctype"), content="Some(Str(\"book\"))")
 }
 
 ///|
 test ":doctype option should override doctype attribute" {
   let doc = empty_document(
-    options=@core.Options::new(doctype="book", attributes=[
+    options=@core.Options(doctype="book", attributes=[
       ("doctype", Str("article")),
     ]),
   )
@@ -1144,7 +1126,7 @@ test "do not override explicit author initials" {
     #|
   let doc = document_from_string(
     input,
-    options=@core.Options::new(attributes=[("backend", Str("docbook5"))]),
+    options=@core.Options(attributes=[("backend", Str("docbook5"))]),
   )
   debug_inspect(doc.attr("authorinitials"), content="Some(\"SJR\")")
   assert_true(doc.convert().contains("<authorinitials>SJR</authorinitials>"))
@@ -1236,7 +1218,7 @@ test "should consume name section as manname and manpurpose for manpage doctype"
 test "should set docname and outfilesuffix from manname and manvolnum for manpage backend and doctype" {
   let doc = document_from_string(
     manpage_name_input,
-    options=@core.Options::new(backend="manpage"),
+    options=@core.Options(backend="manpage"),
   )
   debug_inspect(
     doc.attributes.get("docname"),
@@ -1274,12 +1256,12 @@ test "should mark synopsis as special section in manpage doctype" {
 
 ///|
 fn secure_asset_vfs() -> @core.MemoryVfs {
-  @core.MemoryVfs::new(cwd="/project", home="/home/user")
+  @core.MemoryVfs(cwd="/project", home="/home/user")
 }
 
 ///|
 test "allows us to specify a path relative to the current dir" {
-  let doc = empty_document(options=@core.Options::new(vfs=secure_asset_vfs()))
+  let doc = empty_document(options=@core.Options(vfs=secure_asset_vfs()))
   let legit_path = "/project/foo"
   inspect(doc.normalize_asset_path(legit_path), content="/project/foo")
 }
@@ -1288,7 +1270,7 @@ test "allows us to specify a path relative to the current dir" {
 test "keeps naughty absolute paths from getting outside" {
   let naughty_path = "/etc/passwd"
   let (secure_path, messages) = @core.with_memory_logger(() => {
-    let doc = empty_document(options=@core.Options::new(vfs=secure_asset_vfs()))
+    let doc = empty_document(options=@core.Options(vfs=secure_asset_vfs()))
     doc.normalize_asset_path(naughty_path)
   })
   inspect(secure_path, content="/project/etc/passwd")
@@ -1304,7 +1286,7 @@ test "keeps naughty absolute paths from getting outside" {
 test "keeps naughty relative paths from getting outside" {
   let naughty_path = "safe/ok/../../../../../etc/passwd"
   let (secure_path, _) = @core.with_memory_logger(() => {
-    let doc = empty_document(options=@core.Options::new(vfs=secure_asset_vfs()))
+    let doc = empty_document(options=@core.Options(vfs=secure_asset_vfs()))
     doc.normalize_asset_path(naughty_path)
   })
   assert_true(secure_path != naughty_path)
@@ -1318,7 +1300,7 @@ test "keeps naughty relative paths from getting outside" {
 test "should compute docyear and docdatetime from docdate and doctime" {
   let doc = new_document(
     Some([]),
-    @core.Options::new(attributes=[
+    @core.Options(attributes=[
       ("docdate", Str("2015-01-01")),
       ("doctime", Str("10:00:00-0700")),
     ]),
@@ -1334,7 +1316,7 @@ test "should compute docyear and docdatetime from docdate and doctime" {
 
 ///|
 test "should allow docdate and doctime to be overridden" {
-  let options = @core.Options::new(attributes=[
+  let options = @core.Options(attributes=[
     ("docdate", Str("2015-01-01")),
     ("doctime", Str("10:00:00-0700")),
   ])
@@ -1353,7 +1335,7 @@ test "should allow docdate and doctime to be overridden" {
 test "should compute docdatetime from doctime" {
   let doc = new_document(
     Some([]),
-    @core.Options::new(attributes=[("doctime", Str("10:00:00-0700"))]),
+    @core.Options(attributes=[("doctime", Str("10:00:00-0700"))]),
   )
   debug_inspect(doc.attr("doctime"), content="Some(\"10:00:00-0700\")")
   assert_true(doc.attr("docdatetime").unwrap().has_suffix(" 10:00:00-0700"))
@@ -1363,7 +1345,7 @@ test "should compute docdatetime from doctime" {
 test "should compute docyear from docdate" {
   let doc = new_document(
     Some([]),
-    @core.Options::new(attributes=[("docdate", Str("2015-01-01"))]),
+    @core.Options(attributes=[("docdate", Str("2015-01-01"))]),
   )
   debug_inspect(doc.attr("docyear"), content="Some(\"2015\")")
   assert_true(doc.attr("docdatetime").unwrap().has_prefix("2015-01-01 "))
@@ -1374,9 +1356,7 @@ test "should allow doctime to be overridden" {
   // Ruby uses Time.new(2019, 1, 2, 3, 4, 5, '+06:00'); the port takes the
   // input mtime as seconds since the epoch and formats it in UTC, so the
   // equivalent UTC instant 2019-01-02T03:04:05Z is used here
-  let options = @core.Options::new(attributes=[
-    ("doctime", Str("10:00:00-0700")),
-  ])
+  let options = @core.Options(attributes=[("doctime", Str("10:00:00-0700"))])
   options.input_mtime = Some(1546398245L)
   let doc = new_document(Some([]), options)
   debug_inspect(doc.attr("docdate"), content="Some(\"2019-01-02\")")
@@ -1391,7 +1371,7 @@ test "should allow doctime to be overridden" {
 ///|
 test "should allow docdate to be overridden" {
   // see above: Ruby's '+0600' zone becomes UTC in the port
-  let options = @core.Options::new(attributes=[("docdate", Str("2015-01-01"))])
+  let options = @core.Options(attributes=[("docdate", Str("2015-01-01"))])
   options.input_mtime = Some(1546398245L)
   let doc = new_document(Some([]), options)
   debug_inspect(doc.attr("docdate"), content="Some(\"2015-01-01\")")
@@ -1407,7 +1387,7 @@ test "should allow docdate to be overridden" {
 
 ///|
 test "print_report does not lose precision" {
-  let timings = @core.Timings::new(() => 0.0)
+  let timings = @core.Timings(() => 0.0)
   timings.set("read", 0.00001)
   timings.set("parse", 0.00003)
   timings.set("convert", 0.00005)
@@ -1425,7 +1405,7 @@ test "print_report does not lose precision" {
 ///|
 test "print_report should print 0 for untimed phases" {
   inspect(
-    @core.Timings::new(() => 0.0).report(),
+    @core.Timings(() => 0.0).report(),
     content=(
       #|  Time to read and parse source: 0.00000
       #|  Time to convert document: 0.00000
@@ -1439,13 +1419,13 @@ test "print_report should print 0 for untimed phases" {
 test "timings are recorded for each step when load and convert are called separately" {
   // a fake clock that advances one millisecond per reading
   let mut now = 0.0
-  let timings = @core.Timings::new(() => {
+  let timings = @core.Timings(() => {
     now += 0.001
     now
   })
   let doc = @asciidoctor.load(
     "= Title\n\ntext",
-    options=@core.Options::new(timings~),
+    options=@core.Options(timings~),
   )
   doc.convert() |> ignore
   inspect(

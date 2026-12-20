@@ -60,7 +60,7 @@ let python_exceptions : Set[String] = word_set(
 ///|
 /// Rouge's `Python` (lexers/python.rb).
 pub fn python(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("python", options~)
+  let lx = Lexer("python", options~)
   lx.set_fresh(fn() { python(Map([])) })
   let identifier = rx("[[:alpha:]_][[:alnum:]_]*")
   let dotted_identifier = rx("[[:alpha:]_.][[:alnum:]_.]*")

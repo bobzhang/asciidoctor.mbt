@@ -67,7 +67,7 @@ pub struct Logger {
 
 ///|
 /// Creates a logger that forwards messages at or above `level` to `sink`.
-pub fn Logger::new(
+pub fn Logger::Logger(
   sink : (LogMessage) -> Unit,
   level~ : Severity = Warn,
 ) -> Logger {

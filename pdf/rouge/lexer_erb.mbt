@@ -3,7 +3,7 @@
 /// the text outside the tags goes to the `parent` lexer (default: HTML).
 pub fn erb(options : Map[String, String]) -> Lexer {
   let ruby_lexer = ruby(options.copy())
-  let lx = Lexer::new("erb", options~)
+  let lx = Lexer("erb", options~)
   // TemplateLexer#parent: built on first use
   let mut parent_lexer : Lexer? = None
   fn parent() -> Lexer {

@@ -3,7 +3,7 @@
 /// `ConsoleLexer` whose commands are Ruby and whose output is
 /// `irb_output`. Of the console options only `error` applies.
 pub fn irb(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("irb", options~)
+  let lx = Lexer("irb", options~)
   // `ConsoleLexer#initialize` reads (and removes) the options it knows
   ignore(lx.list_option("prompt"))
   ignore(lx.string_option("lang"))
@@ -22,7 +22,7 @@ pub fn irb(options : Map[String, String]) -> Lexer {
 /// Rouge's `IRBOutputLexer` (lexers/irb.rb): the output of IRB, a `Ruby`
 /// lexer that starts in `stdout` and lexes `#<...>` objects.
 pub fn irb_output(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("irb_output", options~)
+  let lx = Lexer("irb_output", options~)
   // the states and start blocks of the superclass
   let base = ruby(Map([]))
   for name, state in base.states {

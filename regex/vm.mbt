@@ -39,7 +39,7 @@ const STACK_INIT = 96
 const STACK_RETAIN = 12288
 
 ///|
-fn Vm::new(re : Regex) -> Vm {
+fn Vm::Vm(re : Regex) -> Vm {
   let nreq = re.required.length()
   {
     prog: re.prog,
@@ -89,7 +89,7 @@ fn Vm::reset(self : Vm, re : Regex, input : String, use_req : Bool) -> Unit {
 fn Regex::acquire(self : Regex, input : String, use_req~ : Bool = true) -> Vm {
   let vm = match self.pool.pop() {
     Some(vm) => vm
-    None => Vm::new(self)
+    None => Vm(self)
   }
   vm.reset(self, input, use_req)
   vm

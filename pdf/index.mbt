@@ -39,7 +39,7 @@ priv struct IndexTerm {
 }
 
 ///|
-fn IndexTerm::new(markup : String, is_term~ : Bool = true) -> IndexTerm {
+fn IndexTerm::IndexTerm(markup : String, is_term~ : Bool = true) -> IndexTerm {
   {
     markup,
     name: formatted_plain_text(markup),
@@ -82,7 +82,7 @@ fn IndexTerm::store_term(
   let term = match self.terms.get(markup) {
     Some(term) => term
     None => {
-      let term = IndexTerm::new(markup)
+      let term = IndexTerm(markup)
       self.terms[markup] = term
       term
     }
@@ -165,7 +165,7 @@ priv struct IndexCatalog {
 }
 
 ///|
-fn IndexCatalog::new() -> IndexCatalog {
+fn IndexCatalog::IndexCatalog() -> IndexCatalog {
   { categories: Map([]), dests: Map([]), sequence: 0, start_page_number: 1, }
 }
 
@@ -253,7 +253,7 @@ fn IndexCatalog::init_category(self : IndexCatalog, name : String) -> IndexTerm 
   match self.categories.get(key) {
     Some(category) => category
     None => {
-      let category = IndexTerm::new(key, is_term=false)
+      let category = IndexTerm(key, is_term=false)
       self.categories[key] = category
       category
     }
@@ -340,7 +340,7 @@ fn IndexCatalog::link_associations(self : IndexCatalog) -> Unit {
   fn resolve(markup : String) -> IndexTerm {
     match self.find_primary_term(formatted_plain_text(markup)) {
       Some(term) => term
-      None => IndexTerm::new(markup, is_term=false)
+      None => IndexTerm(markup, is_term=false)
     }
   }
 

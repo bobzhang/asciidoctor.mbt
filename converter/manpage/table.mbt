@@ -5,7 +5,7 @@ priv struct Slots[T] {
 }
 
 ///|
-fn[T] Slots::new() -> Slots[T] {
+fn[T] Slots::Slots() -> Slots[T] {
   { items: [], }
 }
 
@@ -68,14 +68,14 @@ fn ManPageConverter::convert_table(
     )
   }
   result.push(".TS\nallbox tab(:);")
-  let row_header : Slots[Slots[Array[String]]] = Slots::new()
-  let row_text : Slots[Array[String]] = Slots::new()
+  let row_header : Slots[Slots[Array[String]]] = Slots()
+  let row_text : Slots[Array[String]] = Slots()
   let mut row_index = 0
   let rows = node.rows()
   for tsec in [("head", rows.head), ("body", rows.body), ("foot", rows.foot)] {
     let (tsec_name, section_rows) = tsec
     for row in section_rows {
-      let header = row_header.ensure(row_index, Slots::new)
+      let header = row_header.ensure(row_index, () => Slots())
       let text = row_text.ensure(row_index, () => [])
       let mut remaining_cells = row.length()
       for cell_index, cell in row {
@@ -131,7 +131,7 @@ fn ManPageConverter::convert_table(
         match cell.rowspan() {
           Some(rowspan) if rowspan > 1 =>
             for i in 0..<(rowspan - 1) {
-              let next = row_header.ensure(row_index + 1 + i, Slots::new)
+              let next = row_header.ensure(row_index + 1 + i, () => Slots())
               if next.is_empty() || slot_is_empty(next.get(cell_index)) {
                 next.ensure(cell_index, () => []).push("^t")
               } else {
@@ -149,7 +149,7 @@ fn ManPageConverter::convert_table(
       row_index += 1
     }
   }
-  let header_row = row_header.get(0).unwrap_or(Slots::new())
+  let header_row = row_header.get(0).unwrap_or(Slots())
   let mut texts = row_text.items.map(r => r.unwrap_or([]))
   if node.table_data().has_header_option is (ExplicitHeader | ImplicitHeader) &&
     row_text.get(0) is Some(header_row_text) {

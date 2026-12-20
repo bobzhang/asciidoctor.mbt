@@ -147,12 +147,12 @@ fn resolve_target(
 /// and write phases.
 pub async fn convert_source(
   source : Source,
-  options~ : @core.Options = @core.Options::new(),
+  options~ : @core.Options = @core.Options(),
   destination~ : Destination = Default,
   to_dir? : String,
   mkdirs~ : Bool = false,
 ) -> Conversion {
-  let vfs = FsVfs::new()
+  let vfs = FsVfs()
   let cwd = vfs.working_dir
   let (text, input_path, opts, read_time) = read_source(source, options, vfs)
   if destination is File("/dev/null") {
@@ -425,7 +425,7 @@ async fn copy_user_stylesheet(
 /// next to the input file.
 pub async fn convert_file(
   path : String,
-  options~ : @core.Options = @core.Options::new(),
+  options~ : @core.Options = @core.Options(),
   destination~ : Destination = Default,
   to_dir? : String,
   mkdirs~ : Bool = false,
@@ -440,7 +440,7 @@ pub async fn convert_file(
 /// written.
 pub async fn convert(
   input : String,
-  options~ : @core.Options = @core.Options::new(),
+  options~ : @core.Options = @core.Options(),
   destination~ : Destination = Default,
   to_dir? : String,
   mkdirs~ : Bool = false,

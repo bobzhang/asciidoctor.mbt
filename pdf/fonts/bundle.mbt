@@ -20,7 +20,7 @@ struct Bundle {
 ///|
 /// A bundle of files: name → a function producing the contents (called
 /// once, on the first `get`).
-pub fn Bundle::new(files : Array[(String, () -> Bytes)]) -> Bundle {
+pub fn Bundle::Bundle(files : Array[(String, () -> Bytes)]) -> Bundle {
   { files: Map::from_array(files), decoded: Map([]), }
 }
 
@@ -73,7 +73,7 @@ pub fn inflate_armoured(chunks : Array[Bytes]) -> Bytes {
 pub fn Bundle::from_armoured(
   files : Array[(String, () -> Array[Bytes])],
 ) -> Bundle {
-  Bundle::new(
+  Bundle(
     files.map(file => {
       let (name, chunks) = file
       (name, () => inflate_armoured(chunks()))

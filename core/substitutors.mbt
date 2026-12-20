@@ -926,7 +926,7 @@ fn Node::highlight_source(
     self,
     source,
     self.attr("language"),
-    HighlightOptions::new(
+    HighlightOptions(
       callouts?=callout_marks,
       css_mode=doc_attrs.str("\{syntax_hl_name}-css").unwrap_or("class"),
       highlight_lines?,

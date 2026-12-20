@@ -104,7 +104,7 @@ pub struct CompositeConverter {
 }
 
 ///|
-pub fn CompositeConverter::new(
+pub fn CompositeConverter::CompositeConverter(
   delegate : &Converter,
   handlers~ : Map[String, (Node) -> String] = {},
 ) -> CompositeConverter {

@@ -38,7 +38,7 @@ fn Lexer::clone_sharing_stack(self : Lexer) -> Lexer {
 ///|
 /// Rouge's `Groovy` (lexers/groovy.rb).
 pub fn groovy(options : Map[String, String]) -> Lexer {
-  let lx = Lexer::new("groovy", options~)
+  let lx = Lexer("groovy", options~)
   groovy_states(lx, groovy_keywords, groovy_types)
   lx
 }
