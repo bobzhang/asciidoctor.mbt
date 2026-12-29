@@ -576,7 +576,7 @@ async fn generate(pack : Pack) -> Unit {
 }
 
 ///|
-async fn main {
+fn main {
   for pack in packs {
     @fs.mkdir(pack.dir, recursive=true) catch {
       _ => ()

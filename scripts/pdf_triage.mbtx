@@ -163,7 +163,7 @@ fn signature(doc : Json) -> (String, String) {
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   let mut path = ""
   let mut dump = false

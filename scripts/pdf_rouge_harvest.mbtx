@@ -346,7 +346,7 @@ fn gen_keywords(data : Json) -> String {
 }
 
 ///|
-async fn main {
+fn main {
   ensure_rouge_repo()
   ignore(@process.collect_output("mkdir", ["-p", "_build/rouge"]))
   let gems = spec_gems()
