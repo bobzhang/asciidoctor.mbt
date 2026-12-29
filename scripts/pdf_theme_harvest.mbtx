@@ -160,7 +160,7 @@ async fn extract_doc_examples() -> Array[String] {
 }
 
 ///|
-async fn main {
+fn main {
   ignore(@process.collect_output("mkdir", ["-p", "_build/theme"]))
   let extras = @fs.readdir(testdata)
     .filter(n => n.has_suffix(".yml"))

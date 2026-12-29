@@ -61,7 +61,7 @@ async fn git(args : Array[String]) -> String {
 }
 
 ///|
-async fn main {
+fn main {
   let only = @env.args()[1:].to_array().filter(a => a != "--")
   for entry in corpora {
     let (name, url, commit) = entry

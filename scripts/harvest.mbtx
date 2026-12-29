@@ -103,7 +103,7 @@ fn failed_tests(output : String) -> Array[String] {
 }
 
 ///|
-async fn main {
+fn main {
   let root = @fs.realpath(".")
   let up = @fs.realpath("\{root}/.repos/asciidoctor")
   let gem_home = "\{root}/.repos/gems"

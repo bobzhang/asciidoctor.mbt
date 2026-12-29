@@ -73,7 +73,7 @@ async fn run_one(
 let oracle_pygments : String = ".repos/python/pygments-2.21.0"
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   let backends = []
   let dirs = []

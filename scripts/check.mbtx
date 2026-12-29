@@ -33,7 +33,7 @@ async fn step(cmd : String, args : Array[String]) -> Unit {
 }
 
 ///|
-async fn main {
+fn main {
   let corpus = @env.args().contains("--corpus")
   step("moon", ["check", "--deny-warn", "--target", "all"])
   step("moon", ["test"])

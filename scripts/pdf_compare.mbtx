@@ -4132,7 +4132,7 @@ fn spec_summary(records : Array[Record], source : String) -> String {
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   let mut build = true
   let mut verbose = false

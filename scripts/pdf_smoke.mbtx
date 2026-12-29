@@ -250,7 +250,7 @@ async fn module_version() -> String {
 }
 
 ///|
-async fn main {
+fn main {
   let native_only = @env.args().contains("--native-only")
   @fs.mkdir(out_dir, recursive=true) catch {
     _ => ()

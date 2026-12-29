@@ -17,7 +17,7 @@ import {
 let out : String = "pdf/theme/bundled.mbt"
 
 ///|
-async fn main {
+fn main {
   let gems = match @env.get_env_var("ASCIIDOCTOR_PDF_GEMS") {
     Some(d) if d != "" => d
     _ => ".repos/gems-pdf"

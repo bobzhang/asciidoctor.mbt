@@ -382,7 +382,7 @@ fn sorted_counts(m : Map[String, Int32]) -> Array[(String, Int32)] {
 }
 
 ///|
-async fn main {
+fn main {
   if @env.args().contains("--self-test") {
     self_test()
     return

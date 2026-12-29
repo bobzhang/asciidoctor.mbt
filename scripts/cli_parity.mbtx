@@ -286,7 +286,7 @@ async fn run_case(
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   let mut verbose = false
   let mut dir : String? = None
