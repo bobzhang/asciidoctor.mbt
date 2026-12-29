@@ -426,7 +426,8 @@ test "step limits are configurable" {
 }
 
 ///|
-test "panic non-raising API aborts on budget exhaustion" {
+#panic
+test "non-raising API aborts on budget exhaustion" {
   ignore(@regex.re("(a+)+$", step_limit=1000).find("a".repeat(40) + "!"))
 }
 

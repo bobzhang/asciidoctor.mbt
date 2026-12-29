@@ -181,12 +181,14 @@ test "popping more states than there are empties the stack" {
 }
 
 ///|
-test "panic lexing on with an emptied stack fails, as Rouge's empty stack!" {
+#panic
+test "lexing on with an emptied stack fails, as Rouge's empty stack!" {
   ignore(pops_too_many().tokens("()a"))
 }
 
 ///|
-test "panic a start block that pops the root state leaves nothing to lex with" {
+#panic
+test "a start block that pops the root state leaves nothing to lex with" {
   let lx = @rouge.Lexer("test")
   lx.state("root", s => s.rule("a", "Keyword"))
   lx.start(lx => lx.pop())
