@@ -167,7 +167,8 @@ pub async fn FsVfs::fetch(self : FsVfs, path : String) -> Unit {
     Directory => self.dirs[path] = true
     Regular | SymLink => {
       let data = @fs.read_binary(path) catch {
-        @os_error.OsError(_, ..) => {
+        @os_error.OsError(_, ..)
+        | @async_io.ReaderError::TransportError(@os_error.OsError(_, ..), ..) => {
           self.files[path] = Unreadable
           return
         }

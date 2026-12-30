@@ -4,6 +4,7 @@ import {
   "bobzhang/asciidoctor/internal/rb",
   "bobzhang/asciidoctor/internal/localtime",
   "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/io" @async_io,
   "moonbitlang/core/async/os_error",
   "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
