@@ -4,7 +4,7 @@
 
 ///|
 async fn write_err(s : String) -> Unit {
-  @stdio.stderr.write(s)
+  @stdio.stderr.text.write(s)
 }
 
 ///|
@@ -24,14 +24,14 @@ async fn run(args : Array[String]) -> Int32 {
   let command = parse_args(args) catch {
     CliError(msg) => {
       write_err(msg + "\n")
-      @stdio.stdout.write(usage)
+      @stdio.stdout.text.write(usage)
       return 1
     }
   }
   match command {
     Help(topic) => help(topic)
     Version => {
-      @stdio.stdout.write(version_text())
+      @stdio.stdout.text.write(version_text())
       0
     }
     Usage => {
@@ -62,7 +62,7 @@ async fn help(topic : String?) -> Int32 {
     Some("manpage") =>
       match @env.get_env_var("ASCIIDOCTOR_MANPAGE_PATH") {
         Some(path) if !path.has_suffix(".gz") && @fs.exists(path) => {
-          @stdio.stdout.write(@rb.chomp(@fs.read_file(path).text()) + "\n")
+          @stdio.stdout.text.write(@rb.chomp(@fs.read_text(path)) + "\n")
           0
         }
         Some(path) => {
@@ -83,7 +83,7 @@ async fn help(topic : String?) -> Int32 {
       1
     }
     _ => {
-      @stdio.stdout.write(usage)
+      @stdio.stdout.text.write(usage)
       0
     }
   }
@@ -233,7 +233,7 @@ async fn invoke(opts : CliOptions) -> Int32 {
   }
   try {
     if stdin {
-      let text = @stdio.stdin.read_all().text()
+      let text = @stdio.stdin.text.read_all()
       convert_one(Text(text), "-")
     } else {
       for infile in infiles {

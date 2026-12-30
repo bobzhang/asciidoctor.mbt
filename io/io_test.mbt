@@ -6,7 +6,7 @@
 /// Runs `f` in a fresh temporary directory, removed afterwards.
 async fn with_tmp(f : async (String) -> Unit) -> Unit {
   let dir = @fs.realpath(@fs.tmpdir(prefix="asciidoctor-io-test"))
-  defer @fs.rmdir(dir, recursive=true)
+  defer @fs.remove(dir, recursive=true)
   f(dir)
 }
 
@@ -28,13 +28,13 @@ fn rel(dir : String, s : String) -> String {
 
 ///|
 async fn write(path : String, content : String) -> Unit {
-  @fs.mkdir(@core.dirname(path), recursive=true, allow_exist=true)
-  @fs.write_file(path, content, create_mode=CreateOrTruncate)
+  @fs.mkdir(@core.dirname(path), recursive=true, allow_existing=true)
+  @fs.write_text(path, content, create_mode=CreateOrTruncate)
 }
 
 ///|
 async fn read_text(path : String) -> String {
-  @fs.read_file(path).text()
+  @fs.read_text(path)
 }
 
 ///|

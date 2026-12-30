@@ -3,14 +3,15 @@ import {
   "bobzhang/asciidoctor/core",
   "bobzhang/asciidoctor/internal/rb",
   "bobzhang/asciidoctor/internal/localtime",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/os_error",
-  "moonbitlang/async/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/io" @async_io,
+  "moonbitlang/core/async/os_error",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
 }
 
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "bobzhang/asciidoctor/highlighter/pygments",
 } for "test"
 

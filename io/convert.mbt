@@ -236,7 +236,7 @@ pub async fn convert_source(
   add_read_time(opts, read_time)
   // Ruby creates the target directory before converting
   if out is Some((_, outdir)) && target && mkdirs {
-    @fs.mkdir(outdir, recursive=true, allow_exist=true)
+    @fs.mkdir(outdir, recursive=true, allow_existing=true)
   }
   raise_processing_error(doc)
   if out is Some((outfile, _)) {
@@ -264,12 +264,15 @@ async fn write(
   }
   match outfile {
     Some(outfile) => {
-      @fs.write_file(outfile, output, create_mode=CreateOrTruncate)
+      @fs.write_text(outfile, output, create_mode=CreateOrTruncate)
       if doc.backend() == "manpage" {
         write_alternate_pages(doc, outfile)
       }
     }
-    None => if output != "" { @stdio.stdout.write(@rb.chomp(output) + "\n") }
+    None =>
+      if output != "" {
+        @stdio.stdout.text.write(@rb.chomp(output) + "\n")
+      }
   }
   if timings is Some(t) {
     t.record("write")
@@ -288,7 +291,7 @@ async fn write_alternate_pages(doc : @core.Node, target : String) -> Unit {
   let dir = @core.dirname(target)
   let basename = @core.basename(target)
   for manname in mannames[1:] {
-    @fs.write_file(
+    @fs.write_text(
       file_join(dir, "\{manname}\{manvolext}"),
       ".so \{basename}",
       create_mode=CreateOrTruncate,
@@ -299,7 +302,7 @@ async fn write_alternate_pages(doc : @core.Node, target : String) -> Unit {
 ///|
 async fn is_directory(path : String) -> Bool {
   let kind = @fs.kind(path) catch {
-    @os_error.OSError(_, ..) => return false
+    @os_error.OsError(_, ..) => return false
     e => raise e
   }
   kind is Directory
@@ -308,7 +311,7 @@ async fn is_directory(path : String) -> Bool {
 ///|
 async fn is_regular_file(path : String) -> Bool {
   let kind = @fs.kind(path) catch {
-    @os_error.OSError(_, ..) => return false
+    @os_error.OsError(_, ..) => return false
     e => raise e
   }
   kind is Regular
@@ -352,14 +355,14 @@ async fn copy_stylesheet(
     jail?,
   )
   if mkdirs {
-    @fs.mkdir(stylesoutdir, recursive=true, allow_exist=true)
+    @fs.mkdir(stylesoutdir, recursive=true, allow_existing=true)
   } else if !is_directory(stylesoutdir) {
     raise IOError(
       "target stylesheet directory does not exist: \{stylesoutdir} (hint: set :mkdirs option)",
     )
   }
   if copy_default {
-    @fs.write_file(
+    @fs.write_text(
       file_join(stylesoutdir, "asciidoctor.css"),
       @core.primary_stylesheet_data,
       create_mode=CreateOrTruncate,
@@ -370,7 +373,7 @@ async fn copy_stylesheet(
   // Ruby `syntax_hl.write_stylesheet doc, stylesoutdir`
   if syntax_hl is Some(hl) {
     for file in hl.write_stylesheet(doc) {
-      @fs.write_file(
+      @fs.write_text(
         file_join(stylesoutdir, file.0),
         file.1,
         create_mode=CreateOrTruncate,
@@ -412,9 +415,9 @@ async fn copy_user_stylesheet(
         "target stylesheet directory does not exist: \{dest_dir} (hint: set :mkdirs option)",
       )
     }
-    @fs.mkdir(dest_dir, recursive=true, allow_exist=true)
+    @fs.mkdir(dest_dir, recursive=true, allow_existing=true)
   }
-  @fs.write_file(dest, data, create_mode=CreateOrTruncate)
+  @fs.write_text(dest, data, create_mode=CreateOrTruncate)
 }
 
 ///|
