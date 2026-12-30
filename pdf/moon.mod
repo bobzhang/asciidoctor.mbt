@@ -18,7 +18,6 @@ import {
   "bobzhang/pygments@0.2.10",
   "moonbitlang/pagelayout@0.9.2",
   "moonbitlang/pdflite@0.4.11",
-  "moonbitlang/async@0.22.11",
   "moonbit-community/yaml@0.0.10",
 }
 

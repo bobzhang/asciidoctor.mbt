@@ -1,5 +1,5 @@
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "moonbitlang/pdflite",
   "moonbitlang/pdflite/syntax",
   "moonbitlang/pdflite/core",
@@ -7,8 +7,8 @@ import {
   "moonbitlang/pdflite/content",
   "moonbitlang/pdflite/geometry",
   "moonbitlang/pdflite/flate",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
 }

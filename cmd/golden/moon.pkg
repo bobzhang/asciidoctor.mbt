@@ -1,10 +1,10 @@
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "bobzhang/asciidoctor",
   "bobzhang/asciidoctor/core",
   "bobzhang/asciidoctor/highlighter/pygments",
   "bobzhang/asciidoctor/internal/rb",
-  "moonbitlang/async/fs",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/json",
   "moonbitlang/core/env",
 }

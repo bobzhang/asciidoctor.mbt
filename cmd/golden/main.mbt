@@ -90,7 +90,7 @@ async fn load_dir(vfs : @core.MemoryVfs, dir : String) -> Unit {
     match kind {
       Directory => load_dir(vfs, path)
       Regular => {
-        let data = @fs.read_file(path).binary() catch { _ => continue }
+        let data = @fs.read_binary(path) catch { _ => continue }
         vfs.add_bytes(path, data)
       }
       _ => ()
@@ -624,7 +624,7 @@ async fn main_async() -> Unit {
   // number of records in each file (for the coverage check)
   let counts : Array[(String, Int32)] = []
   for file in files {
-    let text = @fs.read_file(file).text()
+    let text = @fs.read_text(file)
     let stats = Stats()
     let per_test : Map[String, Int32] = Map([])
     let mut rec_idx = -1
@@ -661,7 +661,7 @@ async fn main_async() -> Unit {
   let coverage_errors = []
   if running_all {
     let expected_counts = parse_tab_lines(
-      @fs.read_file(record_counts_path).text() catch {
+      @fs.read_text(record_counts_path) catch {
         _ => ""
       },
     )
@@ -673,7 +673,7 @@ async fn main_async() -> Unit {
       for c in counts {
         out.push("\{c.1}\t\{c.0}")
       }
-      @fs.write_file(
+      @fs.write_text(
         record_counts_path,
         out.join("\n") + "\n",
         create_mode=CreateOrTruncate,
@@ -696,7 +696,7 @@ async fn main_async() -> Unit {
     }
   }
   // compare with the known-failure list
-  let known_text = @fs.read_file(known_failures_path).text() catch { _ => "" }
+  let known_text = @fs.read_text(known_failures_path) catch { _ => "" }
   let known : Map[String, String] = Map([])
   // categories by "<KIND> <test>" and by "<test>", for new keys of known tests
   let by_test : Map[String, String] = Map([])
@@ -748,7 +748,7 @@ async fn main_async() -> Unit {
       }
       kept.push("\{category}\t\{key}")
     }
-    @fs.write_file(
+    @fs.write_text(
       known_failures_path,
       kept.join("\n") + "\n",
       create_mode=CreateOrTruncate,
@@ -770,7 +770,7 @@ async fn main_async() -> Unit {
     while kept.length() > 0 && kept[kept.length() - 1] == "" {
       kept.pop() |> ignore
     }
-    @fs.write_file(
+    @fs.write_text(
       known_failures_path,
       kept.join("\n") + "\n",
       create_mode=CreateOrTruncate,

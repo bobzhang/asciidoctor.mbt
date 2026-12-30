@@ -157,7 +157,7 @@ pub impl @core.Vfs for FsVfs with fn home(self) {
 /// Errors other than OS errors (e.g. cancellation) propagate.
 pub async fn FsVfs::fetch(self : FsVfs, path : String) -> Unit {
   let kind = @fs.kind(path) catch {
-    @os_error.OSError(_, ..) => {
+    @os_error.OsError(_, ..) => {
       self.files[path] = Absent
       return
     }
@@ -166,8 +166,8 @@ pub async fn FsVfs::fetch(self : FsVfs, path : String) -> Unit {
   match kind {
     Directory => self.dirs[path] = true
     Regular | SymLink => {
-      let data = @fs.read_file(path).binary() catch {
-        @os_error.OSError(_, ..) => {
+      let data = @fs.read_binary(path) catch {
+        @os_error.OsError(_, ..) => {
           self.files[path] = Unreadable
           return
         }

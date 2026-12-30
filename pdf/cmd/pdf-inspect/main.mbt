@@ -1400,15 +1400,15 @@ async fn main_async() -> Unit {
   let command = args.get(1).unwrap_or("")
   match command {
     "info" if args.length() == 3 => {
-      let bytes = @fs.read_file(args[2]).binary()
+      let bytes = @fs.read_binary(args[2])
       let doc = @pdflite.pdf_decompress_pdf(
         @pdflite.pdf_read_document_from_bytes(bytes),
       )
       let json = Inspector(doc).info()
-      @stdio.stdout.write(json.stringify() + "\n")
+      @stdio.stdout.text.write(json.stringify() + "\n")
     }
     "content" if args.length() == 4 => {
-      let bytes = @fs.read_file(args[2]).binary()
+      let bytes = @fs.read_binary(args[2])
       let doc = @pdflite.pdf_decompress_pdf(
         @pdflite.pdf_read_document_from_bytes(bytes),
       )
@@ -1417,37 +1417,37 @@ async fn main_async() -> Unit {
       guard doc.pages_of_pagetree().get(index) is Some(page) else {
         fail("no page \{args[3]}")
       }
-      @stdio.stdout.write(latin1(inspector.content_bytes(page)))
+      @stdio.stdout.text.write(latin1(inspector.content_bytes(page)))
     }
     "fontfile" if args.length() == 5 => {
-      let bytes = @fs.read_file(args[2]).binary()
+      let bytes = @fs.read_binary(args[2])
       let doc = @pdflite.pdf_decompress_pdf(
         @pdflite.pdf_read_document_from_bytes(bytes),
       )
       guard Inspector(doc).font_file(args[3]) is Some(font) else {
         fail("no embedded font \{args[3]}")
       }
-      @fs.write_file(args[4], font, create_mode=CreateOrTruncate)
+      @fs.write_binary(args[4], font, create_mode=CreateOrTruncate)
     }
     "mutate" if args.length() == 5 => {
-      let bytes = @fs.read_file(args[3]).binary()
-      @fs.write_file(
+      let bytes = @fs.read_binary(args[3])
+      @fs.write_binary(
         args[4],
         mutate(bytes, args[2]),
         create_mode=CreateOrTruncate,
       )
     }
     "rastercmp" if args.length() == 5 => {
-      let a = read_ppm(@fs.read_file(args[2]).binary())
-      let b = read_ppm(@fs.read_file(args[3]).binary())
+      let a = read_ppm(@fs.read_binary(args[2]))
+      let b = read_ppm(@fs.read_binary(args[3]))
       let (json, png) = raster_compare(a, b)
       if png.length() > 0 {
-        @fs.write_file(args[4], png, create_mode=CreateOrTruncate)
+        @fs.write_binary(args[4], png, create_mode=CreateOrTruncate)
       }
-      @stdio.stdout.write(json.stringify() + "\n")
+      @stdio.stdout.text.write(json.stringify() + "\n")
     }
     _ => {
-      @stdio.stderr.write(usage() + "\n")
+      @stdio.stderr.text.write(usage() + "\n")
       fail("bad arguments")
     }
   }

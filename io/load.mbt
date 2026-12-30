@@ -18,10 +18,10 @@ priv struct InputFile {
 ///|
 async fn read_input(vfs : FsVfs, path : String) -> InputFile {
   let abs = @core.expand_path_from(vfs.working_dir, path)
-  let data = @fs.read_file(abs).binary()
+  let data = @fs.read_binary(abs)
   vfs.add(abs, data)
-  let (secs, _) = @fs.mtime(abs) catch { _ => (0L, 0) }
-  { path: abs, text: @core.decode_text(data), mtime: secs, }
+  let mtime = @fs.mtime(abs).sec() catch { _ => 0L }
+  { path: abs, text: @core.decode_text(data), mtime, }
 }
 
 ///|

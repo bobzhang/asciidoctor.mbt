@@ -107,7 +107,7 @@ fn json_attr(value : Json) -> @core.AttrVal? {
 
 ///|
 async fn write_err(s : String) -> Unit {
-  @stdio.stderr.write(s)
+  @stdio.stderr.text.write(s)
 }
 
 ///|
@@ -128,17 +128,17 @@ async fn run(args : Array[String]) -> Int32 {
   let command = parse_args(args) catch {
     CliError(msg) => {
       write_err(msg + "\n")
-      @stdio.stdout.write(usage)
+      @stdio.stdout.text.write(usage)
       return 1
     }
   }
   match command {
     Help => {
-      @stdio.stdout.write(usage)
+      @stdio.stdout.text.write(usage)
       0
     }
     Version => {
-      @stdio.stdout.write(version_text())
+      @stdio.stdout.text.write(version_text())
       0
     }
     Usage => {
@@ -238,7 +238,7 @@ async fn cli_attributes(opts : CliOptions) -> Array[(String, @core.AttrVal)] {
   for entry in opts.attributes_json {
     let (at, file) = entry
     flush(at)
-    let json = @json.parse(@fs.read_file(file).text())
+    let json = @json.parse(@fs.read_text(file))
     guard json is Object(entries) else {
       fail("--attributes-json: \{file} is not a JSON object")
     }
@@ -349,8 +349,7 @@ async fn invoke(opts : CliOptions) -> Int32 {
   }
   let (attributes, pdf_theme) = try {
     let pdf_theme = match opts.pdf_theme_json {
-      Some(file) =>
-        Some(pdf_theme_option(@json.parse(@fs.read_file(file).text())))
+      Some(file) => Some(pdf_theme_option(@json.parse(@fs.read_text(file))))
       None => None
     }
     (cli_attributes(opts), pdf_theme)
@@ -381,8 +380,8 @@ async fn invoke(opts : CliOptions) -> Int32 {
     try {
       start("read")
       let data = match path {
-        None => @stdio.stdin.read_all().binary()
-        Some(path) => @fs.read_file(path).binary()
+        None => @stdio.stdin.read_all()
+        Some(path) => @fs.read_binary(path)
       }
       let vfs = @io.FsVfs(cwd~)
       let doc_attributes : Array[(String, @core.AttrVal)] = match path {
@@ -415,7 +414,7 @@ async fn invoke(opts : CliOptions) -> Int32 {
       // `docdatetime` (the PDF's ModDate) is the input's modification
       // time, unless SOURCE_DATE_EPOCH pins every date
       if path is Some(path) {
-        let (mtime, _) = @fs.mtime(path) catch { _ => (0L, 0) }
+        let mtime = @fs.mtime(path).sec() catch { _ => 0L }
         options.input_mtime = Some(mtime)
       }
       start("parse")
@@ -450,13 +449,13 @@ async fn invoke(opts : CliOptions) -> Int32 {
           if !@fs.exists(outdir) {
             @fs.mkdir(outdir, recursive=true)
           }
-          @fs.write_file(out, pdf, create_mode=CreateOrTruncate)
+          @fs.write_binary(out, pdf, create_mode=CreateOrTruncate)
         }
       }
       record("write")
       match opts.layout_trace {
         Some(file) =>
-          @fs.write_file(
+          @fs.write_text(
             @core.expand_path_from(cwd, file),
             @asciidoctor_pdf.conversion_trace().map(l => l + "\n").join(""),
             create_mode=CreateOrTruncate,
