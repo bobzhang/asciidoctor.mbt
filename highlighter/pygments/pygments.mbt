@@ -352,7 +352,7 @@ fn get_html_formatter(
       opts["linenos"] = linenos
       opts["linenostart"] = linenostart.to_string()
     }
-    let f = @py_formatters.HtmlFormatter::new(options=opts)
+    let f = @py_formatters.HtmlFormatter(options=opts)
     html_formatter_cache[key] = f
     return f
   }
@@ -368,7 +368,7 @@ fn get_html_formatter(
     opts["linenos"] = linenos
     opts["linenostart"] = linenostart.to_string()
   }
-  @py_formatters.HtmlFormatter::new(options=opts)
+  @py_formatters.HtmlFormatter(options=opts)
 }
 
 ///|
@@ -518,7 +518,7 @@ fn stylesheet(style : String) -> String? {
     Some(Some(s)) => return Some(s)
     _ => ()
   }
-  let css = @py_formatters.HtmlFormatter::new(options={
+  let css = @py_formatters.HtmlFormatter(options={
     "classprefix": token_class_prefix,
     "style": style,
   }).get_style_defs(arg=base_selector) catch {

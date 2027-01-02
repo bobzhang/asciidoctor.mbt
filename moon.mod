@@ -1,6 +1,6 @@
 name = "bobzhang/asciidoctor"
 
-version = "0.3.8"
+version = "0.3.9"
 
 readme = "README.mbt.md"
 
@@ -13,5 +13,5 @@ keywords = [ "asciidoc", "asciidoctor", "markup" ]
 description = "A port of Asciidoctor (AsciiDoc processor) to MoonBit"
 
 import {
-  "bobzhang/pygments@0.2.10",
+  "bobzhang/pygments@0.2.12",
 }

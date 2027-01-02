@@ -124,11 +124,11 @@ fn get_html_formatter(
       Some(f) => return f
       None => ()
     }
-    let f = @py_formatters.HtmlFormatter::new(options~)
+    let f = @py_formatters.HtmlFormatter(options~)
     html_formatter_cache[key] = f
     f
   } else {
-    @py_formatters.HtmlFormatter::new(options~)
+    @py_formatters.HtmlFormatter(options~)
   }
 }
 
@@ -167,7 +167,7 @@ fn css(selector : String, style : String) -> String {
     Some(cached) => return cached
     None => ()
   }
-  let defs = @py_formatters.HtmlFormatter::new(options={ "style": style }).get_style_defs(
+  let defs = @py_formatters.HtmlFormatter(options={ "style": style }).get_style_defs(
     arg=selector,
   ) catch {
     _ => return ""
